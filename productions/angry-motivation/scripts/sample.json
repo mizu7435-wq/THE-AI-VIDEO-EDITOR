@@ -1,5 +1,5 @@
 {
-  "title": "Tired of what?",
+  "title": "Friendly, then brutal",
   "voice": "pNInz6obpgDQGcFmaJgB",
   "stability": 0.0,
   "censorCaptions": true,
@@ -9,13 +9,22 @@
   },
   "lines": [
     {
-      "scene": "couch",
-      "say": "[sighs] Oh, you're tired? [sarcastically] Tired of what, exactly? Sitting?",
-      "slam": "TIRED?",
-      "slamAt": "tired",
-      "energy": 0.3,
+      "scene": "warm",
+      "say": "[softly] Hey... come here for a second. I know things have been really hard lately. And honestly? You deserve a break.",
+      "emotion": "Warm, gentle and kind, soft and slow, like a caring friend comforting someone they love. Soothing and sincere.",
+      "energy": 0.05,
       "camera": "slowPush",
-      "emotion": "Dry, sarcastic and condescending. Begin with a tired, disappointed sigh, then mock them slowly, as if you can't believe their excuse."
+      "mood": "warm"
+    },
+    {
+      "scene": "couch",
+      "say": "[sarcastically] A break... from what, exactly? Sitting?",
+      "slam": "FROM WHAT?",
+      "slamAt": "what",
+      "energy": 0.35,
+      "camera": "dutch",
+      "emotion": "The warmth is suddenly gone. Flat, sarcastic, mocking and condescending, with a short disbelieving laugh, slow and cutting.",
+      "turn": true
     },
     {
       "scene": "calendar",
@@ -23,7 +32,7 @@
       "slam": "MONDAY.",
       "slamAt": "monday",
       "energy": 0.5,
-      "camera": "dutch",
+      "camera": "lowAngle",
       "emotion": "Annoyed and impatient, voice getting louder, biting sarcasm, spit out 'three fucking years' with disgust."
     },
     {
@@ -32,7 +41,7 @@
       "slam": "NO TIME?",
       "slamAt": "time",
       "energy": 0.65,
-      "camera": "lowAngle",
+      "camera": "slowPush",
       "emotion": "Starts calm and mocking, then snaps into anger, raising the voice sharply on 'and then you tell me you don't have time'."
     },
     {
@@ -53,16 +62,6 @@
       "energy": 1.0,
       "camera": "crash",
       "emotion": "Screaming at the top of your lungs, furious and explosive like a drill sergeant who has completely lost patience. Loud, fast, aggressive, voice cracking with rage."
-    },
-    {
-      "scene": "walk",
-      "say": "[quietly] Nobody is coming to save you. [firmly] Good. Save yourself.",
-      "slam": "SAVE YOURSELF.",
-      "slamAt": "save",
-      "slamNth": 2,
-      "energy": 0.25,
-      "camera": "craneUp",
-      "emotion": "Low, quiet and intense, almost a whisper at first, then firm and proud on 'Good. Save yourself.'"
     }
   ],
   "voiceProvider": "qwen",

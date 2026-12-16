@@ -60,7 +60,7 @@ for (const [i, ln] of spec.lines.entries()) {
     const hit = hits[(ln.slamNth || 1) - 1] || hits[0];
     if (hit) slamTime = hit.start; else console.warn(`  slamAt "${ln.slamAt}" not found in line ${i + 1}`);
   }
-  lines.push({ ...ln, energy: ln.energy ?? 0.5, text: stripTags(ln.say), file: v.file, start: t, end: t + v.duration, words: v.words, slamTime });
+  lines.push({ ...ln, beatStart: i ? t - GAP / 2 : 0, energy: ln.energy ?? 0.5, text: stripTags(ln.say), file: v.file, start: t, end: t + v.duration, words: v.words, slamTime });
   console.log(`line ${i + 1}: ${v.duration.toFixed(2)}s${v.heard ? `  heard: "${v.heard}"` : ''}`);
   t += v.duration + GAP;
 }
@@ -91,8 +91,8 @@ if (args.music) {
 } else {
   musicFile = makeScore({
     duration, climax, out: path.join(work, 'score.wav'),
-    sections: lines.map((l, i) => ({ start: i ? l.start - GAP / 2 : 0, energy: l.energy, bpm: l.bpm })),
-    cuts: lines.slice(1).map((l) => l.start),
+    sections: lines.map((l, i) => ({ start: i ? l.start - GAP / 2 : 0, energy: l.energy, bpm: l.bpm, mood: l.mood, turn: l.turn })),
+    cuts: lines.slice(1).filter((l) => !l.turn).map((l) => l.start),
     slams: lines.filter((l) => l.slamTime != null && !l.climax).map((l) => ({ time: l.start + l.slamTime })),
   });
 }

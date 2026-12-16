@@ -7,6 +7,7 @@ const cv = document.getElementById('c');
 const ctx = cv.getContext('2d');
 let TL = null;
 let STARS = [];
+let FIG_GLOW = '#fff';
 let bgLayer = null, GRAIN = [], DUST = [], SCRATCH = null, TINT = null;
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
@@ -17,6 +18,23 @@ function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 10139
 
 window.setup = (timeline) => {
   TL = timeline;
+  // Camera cuts: a new angle on every sentence, and long shots split near their middle.
+  for (const l of TL.lines) {
+    const sT = l.slamTime != null ? l.slamTime : 1e9;
+    const d = l.end - l.start;
+    let cuts = [];
+    l.words.forEach((w, k) => { if (k > 0 && /[.?!,]$/.test(l.words[k - 1].text) && /[.?!]$/.test(l.words[k - 1].text)) cuts.push(w.start - 0.04); });
+    cuts = cuts.filter((c) => Math.abs(c - sT) > 0.7 && c > 0.8 && c < d - 0.6);
+    const marks = [0, ...cuts, ...(sT < d ? [sT] : []), d].sort((a, b) => a - b);
+    for (let k = 0; k + 1 < marks.length; k++) {
+      if (marks[k + 1] - marks[k] > 2.6) {
+        const mid = (marks[k] + marks[k + 1]) / 2;
+        const w = l.words.reduce((b, x) => (Math.abs(x.start - mid) < Math.abs(b.start - mid) ? x : b), l.words[0]);
+        if (w.start - marks[k] > 0.9 && marks[k + 1] - w.start > 0.9) cuts.push(w.start - 0.04);
+      }
+    }
+    l.cuts = cuts.sort((a, b) => a - b);
+  }
   const r = rng(42);
   STARS = Array.from({ length: 260 }, () => ({ x: -500 + r() * (W + 1000), y: -600 + r() * (HORIZON + 600), s: 0.6 + r() * 2.2, tw: r() * 6.28, sp: 0.5 + r() * 2 }));
   GRAIN = [0, 1, 2, 3].map((k) => {
@@ -67,16 +85,37 @@ function drawBackground(t, intensity) {
     ctx.fillStyle = g; ctx.fillRect(-1500, -1500, W + 3000, H + 3000);
   }
 }
-function drawSea(t) {
-  glow('#fff', 18);
+function drawWarmSky(t) {
+  ctx.fillStyle = '#1d1230'; ctx.fillRect(-1500, -1500, W + 3000, H + 3000);
+  const g = ctx.createLinearGradient(0, -600, 0, HORIZON);
+  g.addColorStop(0, '#2a1840'); g.addColorStop(0.45, '#8a3a5a'); g.addColorStop(0.8, '#ff8a4c'); g.addColorStop(1, '#ffd08a');
+  ctx.fillStyle = g; ctx.fillRect(-1500, -600, W + 3000, HORIZON + 600);
+  // soft clouds
+  ctx.fillStyle = 'rgba(255,190,150,0.18)';
+  for (let k = 0; k < 5; k++) { const y = 500 + k * 120, x = ((k * 330 + t * (8 + k * 3)) % (W + 1200)) - 600; ctx.beginPath(); ctx.ellipse(x, y, 380, 26, 0, 0, 7); ctx.fill(); }
+  const sx = W / 2 + 200, sy = HORIZON - 110;
+  glow('#ffe7a0', 120); ctx.fillStyle = '#fff3c4'; ctx.beginPath(); ctx.arc(sx, sy, 115, 0, 7); ctx.fill(); noGlow();
+  const h = ctx.createRadialGradient(sx, sy, 100, sx, sy, 700);
+  h.addColorStop(0, 'rgba(255,220,150,0.45)'); h.addColorStop(1, 'rgba(255,160,90,0)'); ctx.fillStyle = h; ctx.fillRect(-1500, -600, W + 3000, HORIZON + 600);
+  return sx;
+}
+function warmReflection(t, sx) {
+  ctx.fillStyle = 'rgba(255,240,190,0.55)';
+  for (let k = 0; k < 14; k++) { const ww = 200 - k * 11 + Math.sin(t * 2.4 + k) * 20; ctx.fillRect(sx - ww / 2 + Math.sin(t * 3 + k * 1.7) * 10, HORIZON + 12 + k * 22, ww, 8); }
+  ctx.fillStyle = 'rgba(255,210,150,0.6)';
+  for (let k = 0; k < 18; k++) { const r = rng(k + 9); const x = -200 + r() * (W + 400), y = HORIZON + 20 + r() * 400; if (Math.sin(t * 4 + k * 2.1) > 0.6) ctx.fillRect(x, y, 14, 3); }
+}
+function drawSea(t, warm = false) {
+  glow(warm ? '#ffd27a' : '#fff', 18);
   const pts = [];
   for (let x = -900; x <= W + 900; x += 20) pts.push([x, HORIZON + Math.sin(x * 0.012 + t * 1.6) * 6 + Math.sin(x * 0.031 - t * 2.3) * 3]);
-  line(pts, 5);
+  line(pts, 5, warm ? '#fff1d0' : '#fff');
   noGlow();
   const g = ctx.createLinearGradient(0, HORIZON, 0, H);
-  g.addColorStop(0, 'rgba(40,40,55,0.55)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  if (warm) { g.addColorStop(0, 'rgba(255,140,70,0.85)'); g.addColorStop(0.5, 'rgba(120,50,60,0.9)'); g.addColorStop(1, 'rgba(30,15,30,1)'); }
+  else { g.addColorStop(0, 'rgba(40,40,55,0.55)'); g.addColorStop(1, 'rgba(0,0,0,0)'); }
   ctx.fillStyle = g; ctx.fillRect(-900, HORIZON + 6, W + 1800, H - HORIZON + 900);
-  ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = 2;
+  ctx.strokeStyle = warm ? 'rgba(255,230,180,0.25)' : 'rgba(255,255,255,0.12)'; ctx.lineWidth = 2;
   for (let k = 0; k < 6; k++) {
     const y = HORIZON + 40 + k * 34;
     ctx.beginPath();
@@ -109,7 +148,7 @@ function figure(hipX, hipY, p, sc = 1, opts = {}) {
   const elR = at(sh, p.uaR, UA), haR = at(elR, p.faR, FA);
   const knL = at(hip, p.thL, TH), ftL = at(knL, p.shL, SH);
   const knR = at(hip, p.thR, TH), ftR = at(knR, p.shR, SH);
-  glow('#fff', 34);
+  glow(FIG_GLOW, 34);
   const w = 15 * sc;
   line([haL, elL, sh], w, '#e8e8ee'); line([ftL, knL, hip], w, '#e8e8ee');
   line([hip, neck], w * 1.15); line([haR, elR, sh], w); line([ftR, knR, hip], w);
@@ -214,7 +253,12 @@ function drawCaption(line, t) {
     for (const it of row) {
       const age = t - (line.start + it.w.start);
       ctx.globalAlpha = clamp(age / 0.12);
-      glow('rgba(255,255,255,0.6)', 14); ctx.fillStyle = '#fff'; ctx.fillText(it.s, x, y + (1 - clamp(age / 0.12)) * 12); noGlow();
+      const hot = it.s !== it.w.text || (/[A-Z]{2,}/.test(it.s)) || (line.slamAt && it.w.text.toLowerCase().replace(/[^a-z']/g, '') === line.slamAt);
+      const speaking = age >= 0 && age < 0.3;
+      const sc = speaking ? 1 + 0.18 * (1 - age / 0.3) : 1;
+      ctx.save(); ctx.translate(x + it.ww / 2, y + (1 - clamp(age / 0.12)) * 12); ctx.scale(sc, sc);
+      glow(hot ? RED : 'rgba(255,255,255,0.6)', hot ? 24 : 14); ctx.fillStyle = hot ? RED : '#fff'; ctx.textAlign = 'center'; ctx.fillText(it.s, 0, 0); noGlow();
+      ctx.restore(); ctx.textAlign = 'left';
       x += it.ww + space;
     }
   });
@@ -248,6 +292,38 @@ function camera(L, lt, d, sT) {
     case 'craneUp': return mixCam({ x: 520, y: 1380, z: 1.4 }, { x: 600, y: 860, z: 0.94 }, ease(clamp(lt / d)));
     default: return C0;
   }
+}
+function anglePool(L, standing) {
+  const head = standing ? { x: 540, y: 1000 } : { x: 195, y: 1085 };
+  const A = {
+    face: { x: head.x + 50, y: head.y + 40, z: 2.1, r: 0.04 },
+    dutchClose: { x: head.x + 70, y: head.y + 70, z: 1.75, r: -0.12 },
+    prop: { x: 610, y: 920, z: 1.55, r: -0.03 },
+    wide: { x: 540, y: 1010, z: 0.86, r: 0 },
+    ots: { x: 430, y: 1010, z: 1.45, r: 0.06 },
+    low: { x: head.x + 120, y: 1290, z: 1.55, r: -0.07 },
+    sunset: { x: 720, y: 1220, z: 1.6, r: 0.02 },
+    feet: { x: head.x + 60, y: 1330, z: 2.0, r: 0.05 },
+    propWide: { x: 600, y: 1000, z: 1.25, r: 0.03 },
+  };
+  const names = L.scene === 'warm' ? ['sunset', 'face', 'wide', 'ots']
+    : L.scene === 'getup' ? (standing ? ['low', 'wide', 'face', 'feet'] : ['face', 'low'])
+    : L.scene === 'streak' ? ['propWide', 'face', 'low', 'wide'] : ['face', 'prop', 'dutchClose', 'low', 'wide', 'ots'];
+  return names.map((n) => A[n]);
+}
+function shotCamera(L, li, lt, d, sT) {
+  const base = camera(L, lt, d, sT);
+  const cuts = L.cuts || [];
+  let k = -1; for (let i = 0; i < cuts.length; i++) if (lt >= cuts[i]) k = i;
+  if (k < 0) return { cam: base, since: lt < sT ? lt : lt - sT };
+  const cutT = cuts[k];
+  if (sT >= cutT && lt >= sT) return { cam: base, since: lt - sT }; // the slam angle wins once it has happened
+  const pool = anglePool(L, L.scene === 'getup' && cutT > sT);
+  const a = pool[(li * 3 + k * 2 + 1) % pool.length];
+  const nextT = Math.min(...[...cuts.filter((c) => c > cutT), sT > cutT ? sT : d, d]);
+  const p = clamp((lt - cutT) / Math.max(0.3, nextT - cutT));
+  const drift = mixCam(a, { ...a, z: a.z * 1.08, x: a.x + (k % 2 ? 25 : -25) }, p);
+  return { cam: drift, since: lt - cutT };
 }
 function applyCam(c, parallax = 1) {
   const k = parallax;
@@ -359,6 +435,12 @@ function drawSlam(line, t, li) {
     const s = age < 0.25 ? lerp(style ? 0.4 : 1.9, 1, outBack(clamp(age / 0.25))) : 1 + 0.02 * Math.sin(age * 3);
     ctx.scale(s, s);
     if (style === 2 && age < 0.5) { ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillText(line.slam, Math.sin(age * 200) * 12, 0); }
+    // spinning target ring behind the word
+    const rr = 150 * outBack(clamp(age / 0.3));
+    ctx.save(); ctx.rotate(age * 1.4); glow(RED, 20); ctx.strokeStyle = 'rgba(255,42,77,0.8)'; ctx.lineWidth = 5; ctx.setLineDash([22, 14]);
+    ctx.beginPath(); ctx.arc(0, 0, rr, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    ctx.lineWidth = 5; for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; ctx.beginPath(); ctx.moveTo(Math.cos(a) * (rr + 12), Math.sin(a) * (rr + 12)); ctx.lineTo(Math.cos(a) * (rr + 40), Math.sin(a) * (rr + 40)); ctx.stroke(); }
+    ctx.restore();
     glow(RED, 60); ctx.fillStyle = RED; ctx.fillText(line.slam, 0, 0);
     glow('#ff8095', 18); ctx.fillText(line.slam, 0, 0);
   }
@@ -377,9 +459,16 @@ window.draw = (t) => {
   const intensity = clamp(energy * 0.8 + (climax != null && t > climax ? 0.3 * Math.exp(-(t - climax) * 0.6) : 0));
 
   // camera, with a whip-pan into every shot and a shake that grows with energy
-  const cam = camera(L, lt, d, sT);
+  const shot = shotCamera(L, li, lt, d, sT);
+  const cam = { ...shot.cam };
+  const cutPunch = shot.since < 0.2 && lt > 0.2 ? 1 - shot.since / 0.2 : 0;
+  // beat pulse locked to the music grid of this line
+  const bpm = L.bpm || Math.round(70 + 54 * energy), beat = 60 / bpm;
+  const ph = ((t - (L.beatStart ?? L.start)) % beat + beat) % beat;
+  const pulse = energy >= 0.45 && L.scene !== 'warm' ? Math.exp(-ph * 9) : 0;
+  cam.z *= 1 + 0.07 * cutPunch + 0.015 * pulse * energy;
   const dir = li % 2 ? -1 : 1;
-  const whip = li > 0 ? 1 - ease(clamp(lt / 0.28)) : 0;
+  const whip = li > 0 && !L.turn ? 1 - ease(clamp(lt / 0.28)) : 0; // the turn is a hard cut, not a pan
   cam.x += dir * 760 * whip;
   let shake = (slamAge > 0 && slamAge < 0.45 ? (1 - slamAge / 0.45) * 26 * energy : 0) + (energy > 0.8 ? 3 : 0);
   if (climax != null && t > climax && t < climax + 0.7) shake += (1 - (t - climax) / 0.7) * 30;
@@ -387,7 +476,10 @@ window.draw = (t) => {
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-  ctx.save(); applyCam(cam, 0.35); drawBackground(t, intensity); ctx.restore();
+  const warm = L.scene === 'warm';
+  FIG_GLOW = warm ? '#ffd9a8' : '#fff';
+  let sunX = 0;
+  ctx.save(); applyCam(cam, 0.35); if (warm) sunX = drawWarmSky(t); else drawBackground(t, intensity); ctx.restore();
   ctx.save(); applyCam(cam, 1);
 
   if (L.scene === 'walk') {
@@ -397,13 +489,14 @@ window.draw = (t) => {
     ctx.fillStyle = 'rgba(255,42,77,0.35)';
     for (let k = 0; k < 8; k++) { const ww = 220 - k * 22; ctx.fillRect(W / 2 + 160 - ww / 2 + Math.sin(t * 3 + k) * 8, HORIZON + 14 + k * 26, ww, 9); }
   }
-  drawSea(t);
+  drawSea(t, warm);
+  if (warm) warmReflection(t, W / 2 + 200);
   if (L.scene === 'streak' || (L.scene === 'getup' && lt > sT)) spotlight(L.scene === 'getup' ? W / 2 : 215, L.scene === 'getup' ? clamp((lt - sT) / 0.5) : clamp(lt / 1.2));
-  drawDust(t, energy);
+  if (!warm) drawDust(t, energy);
 
   // figure
   const seatX = 215, seatY = HORIZON - 125;
-  if (['couch', 'calendar', 'scroll', 'streak'].includes(L.scene)) {
+  if (['warm', 'couch', 'calendar', 'scroll', 'streak'].includes(L.scene)) {
     const sink = L.scene === 'streak' ? ease(clamp((lt - 1) / 3)) * 70 : 0;
     ctx.save(); ctx.translate(0, sink);
     chair(seatX, seatY + 10);
@@ -425,6 +518,14 @@ window.draw = (t) => {
     chair(seatX - kick * 620, seatY + 10 + kick * kick * 60, 1, -kick * 1.6);
     const pose = p < 1 ? mixPose(POSES.sit, POSES.stand, p) : mixPose(POSES.stand, POSES.power, clamp((t - st - 0.6) / 0.4));
     if (p >= 1) { const br = Math.sin(t * 3) * 0.03; pose.uaL -= br; pose.uaR += br; }
+    if (p > 0.02 && p < 1) {
+      for (const dt of [0.14, 0.07]) {
+        const q = ease(clamp((t - dt - st + 0.15) / 0.55));
+        ctx.globalAlpha = 0.28; const keep = FIG_GLOW; FIG_GLOW = RED;
+        figure(lerp(seatX + 10, W / 2, q), lerp(seatY - 8, HORIZON - 196, q), mixPose(POSES.sit, POSES.stand, q));
+        FIG_GLOW = keep; ctx.globalAlpha = 1;
+      }
+    }
     const f = figure(lerp(seatX + 10, W / 2, p), lerp(seatY - 8, HORIZON - 196, p), pose);
     if (p < 0.6) phone(lerp(f.haR[0], 1000, p * 1.6), lerp(f.haR[1], 1700, p * 1.6), p * 8, t);
     const sw = t - st - 0.4;
@@ -456,17 +557,36 @@ window.draw = (t) => {
     const bar = 130 * (L.camera === 'craneUp' ? ease(clamp(lt / 0.8)) : 1 - ease(clamp((lt - 0.5) / 0.8)));
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, bar * 0.4); ctx.fillRect(0, H - bar, W, bar);
   }
+  if (warm) {
+    // lens flare from the sun, following the camera
+    const sx = W / 2 + (W / 2 + 200 - cam.x) * cam.z * 0.6, sy = H / 2 + (HORIZON - 110 - cam.y) * cam.z * 0.6;
+    ctx.globalCompositeOperation = 'lighter';
+    const st = ctx.createLinearGradient(0, sy, W, sy); st.addColorStop(0, 'rgba(255,200,140,0)'); st.addColorStop(clamp(sx / W), 'rgba(255,230,180,0.35)'); st.addColorStop(1, 'rgba(255,200,140,0)');
+    ctx.fillStyle = st; ctx.fillRect(0, sy - 3, W, 6);
+    [0.35, 0.6, 0.85, 1.2].forEach((k, i) => { const gx = lerp(sx, W / 2, k * 1.4), gy = lerp(sy, H / 2, k * 1.4); ctx.fillStyle = `rgba(255,${180 + i * 15},140,0.07)`; ctx.beginPath(); ctx.arc(gx, gy, 30 + i * 22, 0, 7); ctx.fill(); });
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  if (warm) { const lk = ctx.createRadialGradient(W * 0.85, H * 0.2, 50, W * 0.85, H * 0.2, 900); lk.addColorStop(0, `rgba(255,180,120,${0.18 + 0.06 * Math.sin(t * 1.3)})`); lk.addColorStop(1, 'rgba(255,180,120,0)'); ctx.fillStyle = lk; ctx.fillRect(0, 0, W, H); }
   const v = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.75);
   v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, `rgba(${Math.round(40 * intensity)},0,0,${0.55 + 0.15 * intensity})`); ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
 
   // post: chromatic split and glitch on hits, grain always
   let ca = energy > 0.8 ? 3 : 0;
+  if (L.turn && lt < 0.3) ca += (1 - lt / 0.3) * 26;
   if (slamAge > 0 && slamAge < 0.35) ca += (1 - slamAge / 0.35) * 16 * (0.4 + energy);
   if (whip > 0.3) ca += whip * 10;
   chroma(ca);
   if (energy >= 0.5 && slamAge > 0 && slamAge < 0.22) glitch(1 - slamAge / 0.22, Math.floor(t * 30));
+  if (L.turn && lt < 0.25) glitch(1 - lt / 0.25, Math.floor(t * 30) + 11);
   if (climax != null && t > climax && t < climax + 0.3) glitch(1 - (t - climax) / 0.3, Math.floor(t * 30) + 3);
+  // beat glow at the edges
+  if (pulse > 0.05) { const bg = ctx.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.7); bg.addColorStop(0, 'rgba(255,42,77,0)'); bg.addColorStop(1, `rgba(255,42,77,${0.22 * pulse * energy})`); ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H); }
+  // impact frames: a flash of inverted colour on the turn and the climax
+  const inv = (L.turn && lt < 0.07) || (climax != null && t > climax && t < climax + 0.1) || (slamAge > 0 && slamAge < 0.034 && energy >= 0.5);
+  if (inv) { ctx.globalCompositeOperation = 'difference'; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = 'source-over'; }
+  if (cutPunch > 0) { ctx.fillStyle = `rgba(255,255,255,${0.12 * cutPunch})`; ctx.fillRect(0, 0, W, H); }
   grain(t);
+  { const sh = ctx.createLinearGradient(0, 0, 0, 470); sh.addColorStop(0, 'rgba(0,0,0,0.55)'); sh.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = sh; ctx.fillRect(0, 0, W, 470); }
   drawCaption(L, t); // after the glitches so the words stay readable
   if (lt < 0.1 && li > 0) { ctx.fillStyle = `rgba(255,255,255,${0.3 * (1 - lt / 0.1)})`; ctx.fillRect(0, 0, W, H); }
   if (climax != null && t > climax && t < climax + 0.2) { ctx.fillStyle = `rgba(255,42,77,${0.45 * (1 - (t - climax) / 0.2)})`; ctx.fillRect(0, 0, W, H); }

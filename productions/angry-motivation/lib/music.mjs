@@ -3,6 +3,8 @@
 // Energy sets the tempo (about 78 bpm sarcastic, 124 bpm shouting) and which layers play:
 //   low: drone, pad, heartbeat     mid: + kick, bass pulse, hats
 //   high: + snare, 16th hats, distorted bass     slams: braam stinger
+// A section with mood "warm" is a soft major-key opener (pad and piano only); a section with
+// `turn` starts with a record scratch and a beat of silence, for the friendly-to-brutal switch.
 // plus a riser and impact into the climax line and whooshes on every cut.
 import fs from 'node:fs';
 
@@ -17,6 +19,7 @@ function mulberry32(a) {
   };
 }
 const midi = (n) => 440 * Math.pow(2, (n - 69) / 12);
+const WARM_CHORDS = [[60, 64, 67, 71], [65, 69, 72, 76], [57, 60, 64, 67], [67, 71, 74, 77]];
 const CHORDS = [[57, 60, 64], [53, 57, 60], [50, 53, 57], [52, 56, 59], [57, 60, 64], [53, 57, 60]];
 
 export function makeScore({ duration, sections, cuts = [], slams = [], climax = null, out }) {
@@ -24,6 +27,7 @@ export function makeScore({ duration, sections, cuts = [], slams = [], climax = 
   const L = new Float32Array(N);
   const R = new Float32Array(N);
   const rnd = mulberry32(7);
+  const firstDark = (sections.find((s) => s.mood !== 'warm') || sections[0]).start;
   const secAt = (t) => { let k = 0; for (let i = 0; i < sections.length; i++) if (t >= sections[i].start - 0.05) k = i; return k; };
 
   // Smoothed energy curve, sample-accurate (0.35 s glide between sections).
@@ -52,7 +56,7 @@ export function makeScore({ duration, sections, cuts = [], slams = [], climax = 
       const cut = 150 + 550 * E[i] + 80 * Math.sin(t * 0.35);
       const a = 1 - Math.exp((-2 * Math.PI * cut) / SR);
       lpL += a * (s - lpL); lpR += a * (s * 0.97 - lpR);
-      const g = 0.085 * Math.min(1, t / 2);
+      const g = sections[secAt(t)].mood === 'warm' ? 0 : 0.085 * Math.min(1, Math.max(0, t - firstDark) / 0.3);
       L[i] += lpL * g; R[i] += lpR * g;
     }
   }
@@ -62,13 +66,13 @@ export function makeScore({ duration, sections, cuts = [], slams = [], climax = 
     const t = i / SR, si = secAt(t), sec = sections[si];
     const local = t - sec.start;
     const env = Math.min(1, Math.max(0, local + 0.3) / 0.9);
-    const ch = CHORDS[si % CHORDS.length];
+    const ch = sec.mood === 'warm' ? WARM_CHORDS[Math.floor(local / 2.4) % WARM_CHORDS.length] : CHORDS[si % CHORDS.length];
     let s = 0;
     for (const n of ch) {
       const fr = midi(n);
       s += Math.sin(2 * Math.PI * fr * t) + 0.25 * Math.sin(4 * Math.PI * fr * t) + E[i] * 0.3 * Math.sin(4 * Math.PI * fr * t + 0.5);
     }
-    const g = 0.02 * env * (1.25 - 0.5 * E[i]) * Math.min(1, t / 3);
+    const g = 0.02 * env * (1.25 - 0.5 * E[i]) * Math.min(1, t / 3) * (sec.mood === 'warm' ? 0.8 : 1);
     L[i] += s * g * (1 + 0.15 * Math.sin(t * 0.7)); R[i] += s * g * (1 - 0.15 * Math.sin(t * 0.7));
   }
 
@@ -104,6 +108,7 @@ export function makeScore({ duration, sections, cuts = [], slams = [], climax = 
     for (let t = sec.start; t < end - 0.05; t += beat / 2, n++) {
       if (climax !== null && t > climax - 3 && t < climax) continue; // riser owns this space
       const onBeat = n % 2 === 0, beatNo = Math.floor(n / 2);
+      if (sec.mood === 'warm') continue; // no drums in the friendly part
       if (e < 0.45) {
         if (onBeat && beatNo % 2 === 0) { kick(t, 0.3, 62, 36, 0.2); kick(t + 0.2, 0.17, 58, 36, 0.15); }
       } else {
@@ -115,10 +120,11 @@ export function makeScore({ duration, sections, cuts = [], slams = [], climax = 
       }
     }
     // Calm closing section: slow piano-like arpeggio.
-    if (e < 0.35 && si === sections.length - 1) {
-      const notes = CHORDS[si % CHORDS.length].concat([CHORDS[si % CHORDS.length][0] + 12]);
+    if (sec.mood === 'warm' || (e < 0.35 && si === sections.length - 1)) {
       let k = 0;
-      for (let t = sec.start + 0.3; t < duration - 1; t += beat, k++) {
+      for (let t = sec.start + 0.3; t < end - 0.1; t += beat / (sec.mood === 'warm' ? 2 : 1), k++) {
+        const chord = sec.mood === 'warm' ? WARM_CHORDS[Math.floor((t - sec.start) / 2.4) % WARM_CHORDS.length] : CHORDS[si % CHORDS.length];
+        const notes = chord.concat([chord[0] + 12]);
         const fr = midi(notes[k % notes.length] + 12);
         add(t, 1.6, (x) => (Math.sin(2 * Math.PI * fr * x) + 0.3 * Math.sin(4 * Math.PI * fr * x)) * Math.exp(-x * 2.6) * 0.05, (k % 2 ? 0.3 : -0.3));
       }
@@ -161,6 +167,23 @@ export function makeScore({ duration, sections, cuts = [], slams = [], climax = 
       lp += (0.03 + 0.25 * env) * ((rnd() * 2 - 1) - lp);
       return lp * env * 0.35;
     }, 0.3 * Math.sin(c));
+  }
+
+  // The turn: everything cuts out, a record scratch, then the dark section comes in.
+  for (const sec of sections.filter((x) => x.turn)) {
+    const a = Math.floor((sec.start - 0.12) * SR), b = Math.floor((sec.start + 0.3) * SR);
+    for (let i = Math.max(0, a); i < Math.min(N, b + 2205); i++) {
+      const k = i < b ? 0 : (i - b) / 2205;
+      L[i] *= k; R[i] *= k;
+    }
+    let ph = 0, lp = 0;
+    add(sec.start - 0.12, 0.42, (x) => {
+      const p = x / 0.42;
+      const f = 900 * Math.pow(1 - p, 2) + 60 + 300 * Math.max(0, Math.sin(x * 70));
+      ph += (2 * Math.PI * f) / SR;
+      lp += 0.3 * ((rnd() * 2 - 1) - lp);
+      return (Math.sin(ph) * 0.4 + lp * 0.5) * Math.sin(Math.PI * Math.min(1, p * 1.2)) * 0.45;
+    });
   }
 
   // Fade out, soft clip, normalize, 16-bit WAV.
