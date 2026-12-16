@@ -1,5 +1,5 @@
 {
-  "title": "Friendly, then brutal",
+  "title": "Fun fact",
   "voice": "pNInz6obpgDQGcFmaJgB",
   "stability": 0.0,
   "censorCaptions": true,
@@ -9,59 +9,69 @@
   },
   "lines": [
     {
-      "scene": "warm",
-      "say": "[softly] Hey... come here for a second. I know things have been really hard lately. And honestly? You deserve a break.",
-      "emotion": "Warm, gentle and kind, soft and slow, like a caring friend comforting someone they love. Soothing and sincere.",
+      "scene": "fact",
+      "mood": "warm",
+      "camera": "factPush",
       "energy": 0.05,
-      "camera": "slowPush",
-      "mood": "warm"
+      "say": "Fun fact. Your brain burns about twenty percent of your body's energy... even though it's only two percent of your weight.",
+      "emotion": "Calm, curious and friendly, like a relaxed science documentary narrator sharing a fascinating fact. Warm, clear, unhurried."
     },
     {
       "scene": "couch",
-      "say": "[sarcastically] A break... from what, exactly? Sitting?",
-      "slam": "FROM WHAT?",
-      "slamAt": "what",
-      "energy": 0.35,
+      "turn": true,
       "camera": "dutch",
-      "emotion": "The warmth is suddenly gone. Flat, sarcastic, mocking and condescending, with a short disbelieving laugh, slow and cutting.",
-      "turn": true
+      "energy": 0.3,
+      "say": "[sarcastically] Honestly impressive... considering how little of it you're using.",
+      "slam": "IMPRESSIVE.",
+      "slamAt": "impressive",
+      "emotion": "Dry, deadpan sarcasm with fake admiration. A tiny pause, then a slow, condescending, passive-aggressive delivery, almost amused."
     },
     {
       "scene": "calendar",
-      "say": "[annoyed] You've been starting on Monday for three fucking years.",
-      "slam": "MONDAY.",
-      "slamAt": "monday",
-      "energy": 0.5,
       "camera": "lowAngle",
-      "emotion": "Annoyed and impatient, voice getting louder, biting sarcasm, spit out 'three fucking years' with disgust."
+      "energy": 0.4,
+      "say": "[fake cheerful] But hey, Monday's coming! Big plans, right? Same as last Monday. And the one before that.",
+      "slam": "BIG PLANS.",
+      "slamAt": "plans",
+      "emotion": "Fake cheerful and bright at first, mocking enthusiasm, then flat and unimpressed on 'Same as last Monday. And the one before that.'"
     },
     {
       "scene": "scroll",
-      "say": "Four hours of scrolling a day... [angry] and then you tell me you don't have time.",
-      "slam": "NO TIME?",
-      "slamAt": "time",
-      "energy": 0.65,
       "camera": "slowPush",
-      "emotion": "Starts calm and mocking, then snaps into anger, raising the voice sharply on 'and then you tell me you don't have time'."
+      "energy": 0.5,
+      "say": "No, no, take your time. Scroll a little more. I'm sure the answer is in the next video.",
+      "slam": "NEXT VIDEO.",
+      "slamAt": "video",
+      "emotion": "Overly polite and patient in a passive-aggressive way, sweet but clearly irritated underneath, dripping with sarcasm."
+    },
+    {
+      "scene": "scroll",
+      "camera": "crash",
+      "energy": 0.95,
+      "lashout": true,
+      "say": "[screaming] IT'S NOT THERE!",
+      "slam": "IT'S NOT THERE!",
+      "slamAt": "there",
+      "emotion": "Sudden explosive screaming at the top of your lungs, raw and furious, voice cracking and straining, totally losing it for one second."
     },
     {
       "scene": "streak",
-      "say": "Nobody quits all at once. You quit one skipped day at a time.",
-      "slam": "ONE SKIP.",
-      "slamAt": "skipped",
-      "energy": 0.55,
       "camera": "track",
-      "emotion": "Cold, hard and intense. Slow and deliberate, quietly furious, every word heavy."
+      "energy": 0.6,
+      "say": "And you didn't fail, by the way. Failing would mean you actually tried.",
+      "slam": "TRIED.",
+      "slamAt": "tried",
+      "emotion": "Cold, quiet and cutting. Calm sarcasm with contempt, slow, letting the insult land."
     },
     {
       "scene": "getup",
-      "say": "[shouting] So GET UP! Do ONE thing. RIGHT NOW! I don't care how small!",
+      "camera": "crash",
+      "energy": 1.0,
+      "climax": true,
+      "say": "[screaming] So put the damn phone down... and GET UP! Do ONE thing! RIGHT NOW!",
       "slam": "GET UP.",
       "slamAt": "up",
-      "climax": true,
-      "energy": 1.0,
-      "camera": "crash",
-      "emotion": "Screaming at the top of your lungs, furious and explosive like a drill sergeant who has completely lost patience. Loud, fast, aggressive, voice cracking with rage."
+      "emotion": "Starts with a low, shaking growl on 'So put the damn phone down', then breaks into full-throated screaming, raw and furious, voice cracking with rage on 'GET UP! Do ONE thing! RIGHT NOW!'"
     }
   ],
   "voiceProvider": "qwen",

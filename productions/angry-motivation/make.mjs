@@ -76,8 +76,9 @@ if (args['voice-only']) { console.log('voice done'); process.exit(0); }
 const voiceWav = path.join(work, 'voice-track.wav');
 {
   const inputs = lines.flatMap((l) => ['-i', l.file]);
-  // each line levelled to a loudness that follows its energy: quiet lines sit back, shouting jumps out
-  const delays = lines.map((l, i) => `[${i}:a]aresample=44100,aformat=channel_layouts=mono,loudnorm=I=${(-21 + 7 * l.energy).toFixed(1)}:TP=-2,aresample=44100,adelay=${Math.round(l.start * 1000)}[d${i}]`).join(';');
+  // each line levelled to a loudness that follows its energy: quiet lines sit back, shouting jumps out;
+  // screamed lines (energy >= 0.9) get compression, saturation and a short slapback so they hit harder
+  const delays = lines.map((l, i) => `[${i}:a]aresample=44100,aformat=channel_layouts=mono,loudnorm=I=${(-21 + 7 * l.energy).toFixed(1)}:TP=-2,aresample=44100,${l.energy >= 0.9 ? 'highpass=f=100,acompressor=threshold=0.06:ratio=8:attack=2:release=80:makeup=2,asoftclip=type=tanh,aecho=0.8:0.45:55|110:0.3|0.15,' : ''}adelay=${Math.round(l.start * 1000)}[d${i}]`).join(';');
   const mix = `${lines.map((_, i) => `[d${i}]`).join('')}amix=inputs=${lines.length}:normalize=0,apad=whole_dur=${duration.toFixed(3)},atrim=0:${duration.toFixed(3)},acompressor=threshold=0.12:ratio=3:attack=5:release=120[v]`;
   execFileSync('ffmpeg', ['-v', 'error', '-y', ...inputs, '-filter_complex', `${delays};${mix}`, '-map', '[v]', voiceWav]);
 }

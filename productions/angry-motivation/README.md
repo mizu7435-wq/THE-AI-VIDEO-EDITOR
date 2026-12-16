@@ -70,10 +70,10 @@ Copy `scripts/sample.json`. Each line is one shot:
 - `say`: what the voice says. Square-bracket tags are ElevenLabs delivery tags; they are never spoken or captioned. CAPS and `!` push Qwen3-TTS louder.
 - `emotion`: the acting note Qwen3-TTS follows for this line.
 - `energy`: 0 (calm, sarcastic) to 1 (shouting). Drives the music tempo and layers, the voice level, shake, embers, glitch and colour.
-- `camera`: `slowPush`, `dutch`, `lowAngle`, `track`, `crash`, `craneUp`: the opening move of the line. After that the camera cuts to a new angle (face close-up, prop, low, over-the-shoulder, wide, tilted) on every sentence and on the slam word, and long shots are split in two. Shots whip-pan in, except the turn, which is a hard cut.
+- `camera`: `factPush`, `slowPush`, `dutch`, `lowAngle`, `track`, `crash`, `craneUp`: the opening move of the line. After that the camera cuts to a new angle (face close-up, prop, low, over-the-shoulder, wide, tilted) on every sentence and on the slam word, and long shots are split in two. Shots whip-pan in, except the turn, which is a hard cut.
 - `mood: "warm"` (scene `warm`): the friendly sunset opener, with soft major-key music and no drums.
 - `turn: true`: the line where it flips from friendly to brutal: music cuts out, record scratch, inverted impact frame, glitch, and the world goes dark.
-- `scene`: `warm` (sunset opener), `couch` (slumped on a chair, phone), `calendar` (endless Mondays), `scroll` (screen time ticking up),
+- `scene`: `fact` (science-video opener: brain diagram, animated stats, "FUN FACT" tag), `warm` (sunset opener), `couch` (slumped on a chair, phone, brain "in use: 3%"), `calendar` (endless Mondays), `scroll` (screen time ticking up),
   `streak` (checks and skips, momentum sinking), `getup` (the figure rises, chair flies, impact), `walk` (walks into a red sunrise).
 - `slam` / `slamAt` / `slamNth`: the big red word and the spoken word it lands on.
 - `climax: true`: the line where the score hits the impact and switches to the full beat.

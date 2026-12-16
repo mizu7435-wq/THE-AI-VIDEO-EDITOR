@@ -175,15 +175,84 @@ function chair(x, y, sc = 1, ang = 0) {
 }
 
 // ---------- props per scene ----------
+function brain(x, y, r, color, t, alpha = 1) {
+  ctx.save(); ctx.translate(x, y); ctx.globalAlpha = alpha;
+  glow(color, 30); ctx.strokeStyle = color; ctx.lineWidth = r * 0.06; ctx.lineJoin = 'round';
+  ctx.beginPath();
+  for (let i = 0; i <= 120; i++) {
+    const a = (i / 120) * Math.PI * 2;
+    const rr = r * (1 + 0.07 * Math.sin(a * 9 + 0.5) + 0.04 * Math.sin(a * 17));
+    const px = Math.cos(a) * rr * 1.25, py = Math.sin(a) * rr * (a > 0 && a < Math.PI ? 0.75 : 0.9);
+    i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+  }
+  ctx.closePath(); ctx.stroke();
+  ctx.lineWidth = r * 0.04;
+  // folds
+  for (let k = 0; k < 5; k++) {
+    ctx.beginPath();
+    for (let i = 0; i <= 20; i++) { const u = i / 20, px = (-0.9 + u * 1.8) * r, py = (-0.5 + k * 0.25) * r + Math.sin(u * 9 + k * 2 + t * 0.6) * r * 0.06; i ? ctx.lineTo(px * (1 - Math.abs(k - 2) * 0.12), py) : ctx.moveTo(px * (1 - Math.abs(k - 2) * 0.12), py); }
+    ctx.stroke();
+  }
+  ctx.beginPath(); ctx.moveTo(0, -r * 0.8); ctx.bezierCurveTo(-r * 0.1, -r * 0.3, r * 0.1, r * 0.2, 0, r * 0.6); ctx.stroke();
+  noGlow(); ctx.restore(); ctx.globalAlpha = 1;
+}
+const CYAN = '#7fe3ff';
+function wordTime(L, w, nth = 1) { const n = (x) => x.toLowerCase().replace(/[^a-z0-9']/g, ''); const hits = L.words.filter((x) => n(x.text) === w); const h = hits[nth - 1] || hits[0]; return h ? h.start : 1e9; }
+function drawFactBg(t) {
+  const g = ctx.createLinearGradient(0, -600, 0, H + 600);
+  g.addColorStop(0, '#061a2e'); g.addColorStop(1, '#020812');
+  ctx.fillStyle = g; ctx.fillRect(-1500, -1500, W + 3000, H + 3000);
+  ctx.strokeStyle = 'rgba(127,227,255,0.07)'; ctx.lineWidth = 2;
+  for (let x = -600; x <= W + 600; x += 90) { ctx.beginPath(); ctx.moveTo(x, -900); ctx.lineTo(x, H + 900); ctx.stroke(); }
+  for (let y = -900; y <= H + 900; y += 90) { ctx.beginPath(); ctx.moveTo(-600, y); ctx.lineTo(W + 600, y); ctx.stroke(); }
+}
+function drawFact(L, lt, t) {
+  const bx = 540, by = 760;
+  const appear = outBack(clamp(lt / 0.7));
+  // energy flowing up into the brain
+  ctx.fillStyle = CYAN; glow(CYAN, 16);
+  for (let k = 0; k < 26; k++) { const u = ((t * 0.35 + k / 26) % 1); const x = bx + Math.sin(k * 2.3 + u * 6) * 60 * (1 - u); const y = lerp(1500, by + 120, u); ctx.globalAlpha = clamp(u * 3) * 0.8; ctx.fillRect(x, y, 6, 6); }
+  ctx.globalAlpha = 1; noGlow();
+  brain(bx, by, 190 * appear, CYAN, t);
+  // "FUN FACT" tag
+  ctx.globalAlpha = clamp(lt / 0.4);
+  glow(CYAN, 20); ctx.strokeStyle = CYAN; ctx.lineWidth = 4; rrect(bx - 130, 470, 260, 70, 35); ctx.stroke(); noGlow();
+  font(38, 900); ctx.fillStyle = CYAN; ctx.textAlign = 'center'; ctx.fillText('FUN FACT', bx, 520);
+  ctx.globalAlpha = 1;
+  // donut: 20% of energy
+  const t20 = wordTime(L, 'twenty'), p20 = ease(clamp((lt - t20 + 0.1) / 0.8));
+  if (p20 > 0) {
+    const cx = 330, cy = 1240, R = 130;
+    ctx.globalAlpha = clamp(p20 * 2);
+    ctx.strokeStyle = 'rgba(127,227,255,0.18)'; ctx.lineWidth = 34; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.stroke();
+    glow(CYAN, 24); ctx.strokeStyle = CYAN; ctx.beginPath(); ctx.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * 0.2 * p20); ctx.stroke(); noGlow();
+    font(84, 900); ctx.fillStyle = '#fff'; ctx.fillText(`${Math.round(20 * p20)}%`, cx, cy + 30);
+    font(30, 800); ctx.fillStyle = CYAN; ctx.fillText('OF YOUR ENERGY', cx, cy + R + 70);
+    ctx.globalAlpha = 1;
+  }
+  // bar: 2% of weight
+  const t2 = wordTime(L, 'two'), p2 = ease(clamp((lt - t2 + 0.1) / 0.8));
+  if (p2 > 0) {
+    const x0 = 600, y0 = 1110, w = 300, h = 260;
+    ctx.globalAlpha = clamp(p2 * 2);
+    ctx.strokeStyle = 'rgba(127,227,255,0.35)'; ctx.lineWidth = 4; ctx.strokeRect(x0, y0, w, h);
+    glow(CYAN, 20); ctx.fillStyle = CYAN; ctx.fillRect(x0, y0 + h - h * 0.02 * p2 - 6, w, h * 0.02 * p2 + 6); noGlow();
+    font(84, 900); ctx.fillStyle = '#fff'; ctx.fillText(`${Math.round(2 * p2)}%`, x0 + w / 2, y0 + h / 2 + 30);
+    font(30, 800); ctx.fillStyle = CYAN; ctx.fillText('OF YOUR WEIGHT', x0 + w / 2, y0 + h + 70);
+    ctx.globalAlpha = 1;
+  }
+}
 function propCouch(lt) {
-  const p = clamp(lt / 0.6), x = W / 2 + 60, y = 880;
+  // the same brain from the "fact", now with a usage meter
+  const p = clamp(lt / 0.5), x = W / 2 + 60, y = 820;
+  brain(x, y, 110 * outBack(p), '#fff', lt, p);
   ctx.globalAlpha = p;
-  glow('#fff', 24); ctx.strokeStyle = '#fff'; ctx.lineWidth = 10;
-  rrect(x - 170, y - 80, 320, 160, 24); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.fillRect(x + 152, y - 32, 24, 64);
-  const fill = 0.95 - 0.02 * Math.sin(lt * 3);
-  glow('#4dff88', 26); ctx.fillStyle = '#4dff88'; ctx.fillRect(x - 152, y - 62, 284 * fill, 124);
-  noGlow(); font(40, 800); ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
-  ctx.fillText('ENERGY: 100%', x, y + 140);
+  const bw = 340, by = y + 130;
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 6; rrect(x - bw / 2, by, bw, 46, 23); ctx.stroke();
+  const blink = Math.sin(lt * 10) > 0 ? 1 : 0.4;
+  glow(RED, 20); ctx.fillStyle = `rgba(255,42,77,${blink})`; rrect(x - bw / 2 + 6, by + 6, Math.max(20, bw * 0.03), 34, 17); ctx.fill(); noGlow();
+  font(40, 800); ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
+  ctx.fillText('BRAIN IN USE: 3%', x, by + 110);
   ctx.globalAlpha = 1;
 }
 function propCalendar(lt) {
@@ -274,7 +343,8 @@ function camera(L, lt, d, sT) {
   const after = clamp((lt - sT) / Math.max(0.5, d - sT));
   const pre = lt < sT;
   switch (L.camera) {
-    case 'slowPush': return pre ? mixCam({ x: 540, y: 960, z: 1 }, { x: 400, y: 1030, z: 1.28 }, ease(before))
+    case 'factPush': return mixCam({ x: 540, y: 930, z: 0.95, r: 0 }, { x: 540, y: 900, z: 1.12, r: 0.02 }, ease(clamp(lt / d)));
+    case 'slowPush': return pre ? mixCam({ x: 540, y: 960, z: 1 }, { x: 470, y: 1010, z: 1.2 }, ease(before))
       : mixCam({ x: 600, y: 900, z: 1.06, r: 0.03 }, { x: 600, y: 900, z: 1.14, r: 0.035 }, after);
     case 'dutch': return pre ? mixCam({ x: 560, y: 930, z: 1.12, r: -0.08 }, { x: 540, y: 950, z: 1.2, r: -0.05 }, before)
       : mixCam({ x: 610, y: 900, z: 1.3, r: 0.07 }, { x: 610, y: 900, z: 1.4, r: 0.06 }, after);
@@ -305,8 +375,10 @@ function anglePool(L, standing) {
     sunset: { x: 720, y: 1220, z: 1.6, r: 0.02 },
     feet: { x: head.x + 60, y: 1330, z: 2.0, r: 0.05 },
     propWide: { x: 600, y: 1000, z: 1.25, r: 0.03 },
+    factChart: { x: 610, y: 1230, z: 1.15, r: -0.03 },
+    factBrain: { x: 560, y: 820, z: 1.4, r: 0.03 },
   };
-  const names = L.scene === 'warm' ? ['sunset', 'face', 'wide', 'ots']
+  const names = L.scene === 'fact' ? ['factChart', 'factBrain', 'wide'] : L.scene === 'warm' ? ['sunset', 'face', 'wide', 'ots']
     : L.scene === 'getup' ? (standing ? ['low', 'wide', 'face', 'feet'] : ['face', 'low'])
     : L.scene === 'streak' ? ['propWide', 'face', 'low', 'wide'] : ['face', 'prop', 'dutchClose', 'low', 'wide', 'ots'];
   return names.map((n) => A[n]);
@@ -477,9 +549,10 @@ window.draw = (t) => {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
   const warm = L.scene === 'warm';
+  const fact = L.scene === 'fact';
   FIG_GLOW = warm ? '#ffd9a8' : '#fff';
   let sunX = 0;
-  ctx.save(); applyCam(cam, 0.35); if (warm) sunX = drawWarmSky(t); else drawBackground(t, intensity); ctx.restore();
+  ctx.save(); applyCam(cam, 0.35); if (fact) drawFactBg(t); else if (warm) sunX = drawWarmSky(t); else drawBackground(t, intensity); ctx.restore();
   ctx.save(); applyCam(cam, 1);
 
   if (L.scene === 'walk') {
@@ -489,10 +562,10 @@ window.draw = (t) => {
     ctx.fillStyle = 'rgba(255,42,77,0.35)';
     for (let k = 0; k < 8; k++) { const ww = 220 - k * 22; ctx.fillRect(W / 2 + 160 - ww / 2 + Math.sin(t * 3 + k) * 8, HORIZON + 14 + k * 26, ww, 9); }
   }
-  drawSea(t, warm);
+  if (fact) drawFact(L, lt, t); else drawSea(t, warm);
   if (warm) warmReflection(t, W / 2 + 200);
   if (L.scene === 'streak' || (L.scene === 'getup' && lt > sT)) spotlight(L.scene === 'getup' ? W / 2 : 215, L.scene === 'getup' ? clamp((lt - sT) / 0.5) : clamp(lt / 1.2));
-  if (!warm) drawDust(t, energy);
+  if (!warm && !fact) drawDust(t, energy);
 
   // figure
   const seatX = 215, seatY = HORIZON - 125;
