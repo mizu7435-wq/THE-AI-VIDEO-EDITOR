@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// node make.mjs scripts/sample.json --out=out/sample.mp4 [--scratch] [--music=path.mp3] [--fps=30] [--preview=0-5]
+// node make.mjs scripts/sample.json --out=out/sample.mp4 [--voice=qwen|elevenlabs] [--voice-only] [--scratch] [--music=path.mp3] [--fps=30] [--preview=0-5]
 // Script → ElevenLabs v3 voice (per line, with word timings) → timeline →
 // generated score (or your own track) → neon animation frames → ducked, loudness-normalized MP4.
 import fs from 'node:fs';
@@ -7,7 +7,7 @@ import path from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { voiceLine, stripTags } from './lib/voice.mjs';
+import { voiceLine, voiceLinesQwen, stripTags } from './lib/voice.mjs';
 import { makeScore } from './lib/music.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -36,34 +36,48 @@ const work = path.join(HERE, 'cache');
 fs.mkdirSync(path.dirname(out), { recursive: true });
 fs.mkdirSync(path.join(HERE, 'out'), { recursive: true });
 
-// 1. Voice, line by line.
+// 1. Voice. Provider: --voice=qwen|elevenlabs|scratch, else the script's voiceProvider (default qwen).
+const provider = scratch ? 'scratch' : (args.voice || spec.voiceProvider || 'qwen');
+let voiced;
+if (provider === 'qwen') {
+  voiced = await voiceLinesQwen(spec.lines, { speaker: spec.qwen?.speaker || 'ryan', language: spec.qwen?.language || 'English', cacheDir: path.join(work, 'voice') });
+} else {
+  voiced = [];
+  for (const [i, ln] of spec.lines.entries()) {
+    process.stdout.write(`voice ${i + 1}/${spec.lines.length}… `);
+    voiced.push(await voiceLine({ text: ln.say, voiceId: ln.voice || spec.voice, stability: spec.stability ?? 0, cacheDir: path.join(work, 'voice'), scratch: provider === 'scratch' }));
+    console.log('');
+  }
+}
 const lines = [];
 let t = LEAD;
 for (const [i, ln] of spec.lines.entries()) {
-  process.stdout.write(`voice ${i + 1}/${spec.lines.length}… `);
-  const v = await voiceLine({ text: ln.say, voiceId: ln.voice || spec.voice, stability: spec.stability ?? 0, cacheDir: path.join(work, 'voice'), scratch });
+  const v = voiced[i];
   const norm = (w) => w.toLowerCase().replace(/[^a-z0-9']/g, '');
   let slamTime = null;
   if (ln.slamAt) {
     const hits = v.words.filter((w) => norm(w.text) === norm(ln.slamAt));
     const hit = hits[(ln.slamNth || 1) - 1] || hits[0];
-    if (hit) slamTime = hit.start; else console.warn(`\n  slamAt "${ln.slamAt}" not found in line ${i + 1}`);
+    if (hit) slamTime = hit.start; else console.warn(`  slamAt "${ln.slamAt}" not found in line ${i + 1}`);
   }
-  lines.push({ ...ln, text: stripTags(ln.say), file: v.file, start: t, end: t + v.duration, words: v.words, slamTime });
+  lines.push({ ...ln, energy: ln.energy ?? 0.5, text: stripTags(ln.say), file: v.file, start: t, end: t + v.duration, words: v.words, slamTime });
+  console.log(`line ${i + 1}: ${v.duration.toFixed(2)}s${v.heard ? `  heard: "${v.heard}"` : ''}`);
   t += v.duration + GAP;
-  console.log(`${v.duration.toFixed(2)}s`);
 }
 const duration = lines[lines.length - 1].end + TAIL;
 const climaxLine = lines.find((l) => l.climax);
 const climax = climaxLine ? climaxLine.start + (climaxLine.slamTime ?? 0) : null;
 const timeline = { duration, fps, censor: spec.censorCaptions !== false, scratch, climax, lines: lines.map(({ file, ...l }) => l) };
 fs.writeFileSync(path.join(HERE, 'out/timeline.json'), JSON.stringify(timeline, null, 1));
+if (args['voice-only']) { console.log('voice done: out/timeline.json'); process.exit(0); }
+if (args['voice-only']) { console.log('voice done'); process.exit(0); }
 
 // 2. Voice track: each line placed at its start, lightly compressed so shouting stays controlled.
 const voiceWav = path.join(work, 'voice-track.wav');
 {
   const inputs = lines.flatMap((l) => ['-i', l.file]);
-  const delays = lines.map((l, i) => `[${i}:a]aresample=44100,aformat=channel_layouts=mono,adelay=${Math.round(l.start * 1000)}[d${i}]`).join(';');
+  // each line levelled to a loudness that follows its energy: quiet lines sit back, shouting jumps out
+  const delays = lines.map((l, i) => `[${i}:a]aresample=44100,aformat=channel_layouts=mono,loudnorm=I=${(-21 + 7 * l.energy).toFixed(1)}:TP=-2,aresample=44100,adelay=${Math.round(l.start * 1000)}[d${i}]`).join(';');
   const mix = `${lines.map((_, i) => `[d${i}]`).join('')}amix=inputs=${lines.length}:normalize=0,apad=whole_dur=${duration.toFixed(3)},atrim=0:${duration.toFixed(3)},acompressor=threshold=0.12:ratio=3:attack=5:release=120[v]`;
   execFileSync('ffmpeg', ['-v', 'error', '-y', ...inputs, '-filter_complex', `${delays};${mix}`, '-map', '[v]', voiceWav]);
 }
@@ -75,7 +89,12 @@ if (args.music) {
   execFileSync('ffmpeg', ['-v', 'error', '-y', '-stream_loop', '-1', '-i', args.music, '-t', duration.toFixed(3),
     '-af', `afade=t=out:st=${(duration - 1.5).toFixed(3)}:d=1.5`, '-ar', '44100', '-ac', '2', musicFile]);
 } else {
-  musicFile = makeScore({ duration, cuts: lines.slice(1).map((l) => l.start), climax, bpm: spec.music?.bpm || 70, out: path.join(work, 'score.wav') });
+  musicFile = makeScore({
+    duration, climax, out: path.join(work, 'score.wav'),
+    sections: lines.map((l, i) => ({ start: i ? l.start - GAP / 2 : 0, energy: l.energy, bpm: l.bpm })),
+    cuts: lines.slice(1).map((l) => l.start),
+    slams: lines.filter((l) => l.slamTime != null && !l.climax).map((l) => ({ time: l.start + l.slamTime })),
+  });
 }
 
 // 4. Frames: headless Chromium steps the clock, canvas → JPEG → ffmpeg.

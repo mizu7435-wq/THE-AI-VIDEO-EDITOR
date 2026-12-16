@@ -7,7 +7,7 @@ const cv = document.getElementById('c');
 const ctx = cv.getContext('2d');
 let TL = null;
 let STARS = [];
-let bgLayer = null;
+let bgLayer = null, GRAIN = [], DUST = [], SCRATCH = null, TINT = null;
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -18,7 +18,16 @@ function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 10139
 window.setup = (timeline) => {
   TL = timeline;
   const r = rng(42);
-  STARS = Array.from({ length: 170 }, () => ({ x: r() * W, y: r() * HORIZON, s: 0.6 + r() * 2.2, tw: r() * 6.28, sp: 0.5 + r() * 2 }));
+  STARS = Array.from({ length: 260 }, () => ({ x: -500 + r() * (W + 1000), y: -600 + r() * (HORIZON + 600), s: 0.6 + r() * 2.2, tw: r() * 6.28, sp: 0.5 + r() * 2 }));
+  GRAIN = [0, 1, 2, 3].map((k) => {
+    const c = document.createElement('canvas'); c.width = 270; c.height = 480;
+    const g = c.getContext('2d'); const im = g.createImageData(270, 480); const rr = rng(100 + k);
+    for (let i = 0; i < im.data.length; i += 4) { const v = rr() * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }
+    g.putImageData(im, 0, 0); return c;
+  });
+  DUST = Array.from({ length: 70 }, () => ({ x: -300 + r() * (W + 600), y: r() * H, s: 1 + r() * 3, sp: 10 + r() * 40, ph: r() * 6.28 }));
+  SCRATCH = document.createElement('canvas'); SCRATCH.width = W; SCRATCH.height = H;
+  TINT = document.createElement('canvas'); TINT.width = W; TINT.height = H;
   bgLayer = document.createElement('canvas');
   bgLayer.width = W; bgLayer.height = H;
   const b = bgLayer.getContext('2d');
@@ -44,33 +53,34 @@ function font(size, weight = 900) { ctx.font = `${weight} ${size}px Montserrat`;
 
 // ---------- world ----------
 function drawBackground(t, intensity) {
+  ctx.fillStyle = '#020203'; ctx.fillRect(-1500, -1500, W + 3000, H + 3000);
   ctx.drawImage(bgLayer, 0, 0);
   for (const s of STARS) {
     const a = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * s.sp + s.tw));
     ctx.fillStyle = `rgba(255,255,255,${a * 0.8})`;
-    ctx.fillRect((s.x + t * 4 * s.sp) % W, s.y, s.s, s.s);
+    ctx.fillRect(-500 + ((s.x + 500 + t * 4 * s.sp) % (W + 1000)), s.y, s.s, s.s);
   }
   // red tint as anger builds
   if (intensity > 0) {
     const g = ctx.createRadialGradient(W / 2, HORIZON, 50, W / 2, HORIZON, 900);
     g.addColorStop(0, `rgba(255,30,60,${0.22 * intensity})`); g.addColorStop(1, 'rgba(255,30,60,0)');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = g; ctx.fillRect(-1500, -1500, W + 3000, H + 3000);
   }
 }
 function drawSea(t) {
   glow('#fff', 18);
   const pts = [];
-  for (let x = -20; x <= W + 20; x += 20) pts.push([x, HORIZON + Math.sin(x * 0.012 + t * 1.6) * 6 + Math.sin(x * 0.031 - t * 2.3) * 3]);
+  for (let x = -900; x <= W + 900; x += 20) pts.push([x, HORIZON + Math.sin(x * 0.012 + t * 1.6) * 6 + Math.sin(x * 0.031 - t * 2.3) * 3]);
   line(pts, 5);
   noGlow();
   const g = ctx.createLinearGradient(0, HORIZON, 0, H);
   g.addColorStop(0, 'rgba(40,40,55,0.55)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = g; ctx.fillRect(0, HORIZON + 6, W, H - HORIZON);
+  ctx.fillStyle = g; ctx.fillRect(-900, HORIZON + 6, W + 1800, H - HORIZON + 900);
   ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = 2;
   for (let k = 0; k < 6; k++) {
     const y = HORIZON + 40 + k * 34;
     ctx.beginPath();
-    for (let x = 0; x <= W; x += 30) { const yy = y + Math.sin(x * 0.02 + t * (1 + k * 0.2) + k) * 3; x ? ctx.lineTo(x, yy) : ctx.moveTo(x, yy); }
+    for (let x = -900; x <= W + 900; x += 30) { const yy = y + Math.sin(x * 0.02 + t * (1 + k * 0.2) + k) * 3; x > -900 ? ctx.lineTo(x, yy) : ctx.moveTo(x, yy); }
     ctx.stroke();
   }
 }
@@ -210,90 +220,255 @@ function drawCaption(line, t) {
   });
   ctx.globalAlpha = 1;
 }
-function drawSlam(line, t) {
+
+// ---------- camera ----------
+// World is 1080x1920 around a centre point; each line has its own move and an angle cut on the slam word.
+const C0 = { x: W / 2, y: H / 2, z: 1, r: 0 };
+const mixCam = (a, b, t) => ({ x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), z: lerp(a.z, b.z, t), r: lerp(a.r || 0, b.r || 0, t) });
+function camera(L, lt, d, sT) {
+  const before = clamp(lt / Math.max(0.5, sT));
+  const after = clamp((lt - sT) / Math.max(0.5, d - sT));
+  const pre = lt < sT;
+  switch (L.camera) {
+    case 'slowPush': return pre ? mixCam({ x: 540, y: 960, z: 1 }, { x: 400, y: 1030, z: 1.28 }, ease(before))
+      : mixCam({ x: 600, y: 900, z: 1.06, r: 0.03 }, { x: 600, y: 900, z: 1.14, r: 0.035 }, after);
+    case 'dutch': return pre ? mixCam({ x: 560, y: 930, z: 1.12, r: -0.08 }, { x: 540, y: 950, z: 1.2, r: -0.05 }, before)
+      : mixCam({ x: 610, y: 900, z: 1.3, r: 0.07 }, { x: 610, y: 900, z: 1.4, r: 0.06 }, after);
+    case 'lowAngle': return pre ? mixCam({ x: 420, y: 1150, z: 1.35, r: 0.03 }, { x: 410, y: 1140, z: 1.45, r: 0.02 }, before)
+      : mixCam({ x: 600, y: 960, z: 1.12, r: -0.03 }, { x: 590, y: 960, z: 1.2, r: -0.02 }, after);
+    case 'track': {
+      const k = mixCam({ x: 360, y: 990, z: 1.25 }, { x: 740, y: 950, z: 1.25 }, ease(clamp(lt / d)));
+      return pre ? k : mixCam(k, { x: 560, y: 960, z: 1.02 }, ease(clamp((lt - sT) / 0.6)));
+    }
+    case 'crash': {
+      if (pre) return mixCam({ x: 230, y: 1120, z: 2.0 }, { x: 220, y: 1110, z: 2.35 }, before);
+      const p = clamp((lt - sT) / 0.5);
+      return mixCam({ x: 540, y: 1050, z: 0.82 }, { x: 540, y: 1000, z: 1.02 }, 1 - Math.pow(1 - p, 3));
+    }
+    case 'craneUp': return mixCam({ x: 520, y: 1380, z: 1.4 }, { x: 600, y: 860, z: 0.94 }, ease(clamp(lt / d)));
+    default: return C0;
+  }
+}
+function applyCam(c, parallax = 1) {
+  const k = parallax;
+  const z = lerp(1, c.z, k), x = lerp(W / 2, c.x, k), y = lerp(H / 2, c.y, k);
+  ctx.translate(W / 2, H / 2); ctx.rotate(c.r * k); ctx.scale(z, z); ctx.translate(-x, -y);
+}
+
+// ---------- effects ----------
+function drawDust(t, energy) {
+  for (const p of DUST) {
+    const y = ((p.y - t * p.sp * (0.6 + energy * 2)) % H + H) % H;
+    const x = p.x + Math.sin(t * 0.8 + p.ph) * 20;
+    const ember = energy > 0.5 && p.s > 2.4;
+    ctx.fillStyle = ember ? `rgba(255,60,80,${0.5 + 0.4 * Math.sin(t * 5 + p.ph)})` : 'rgba(255,255,255,0.25)';
+    if (ember) glow(RED, 12);
+    ctx.beginPath(); ctx.arc(x, y, p.s, 0, 7); ctx.fill(); noGlow();
+  }
+}
+function sparks(age, seed, energy) {
+  if (age < 0 || age > 0.9) return;
+  const r = rng(seed);
+  for (let i = 0; i < 40; i++) {
+    const a = r() * 6.283, sp = 500 + r() * 900 * (0.5 + energy);
+    const x = W / 2 + Math.cos(a) * sp * age, y = 600 + Math.sin(a) * sp * age * 0.6 + 400 * age * age;
+    ctx.globalAlpha = clamp(1 - age / 0.9);
+    ctx.fillStyle = i % 3 ? RED : '#fff'; glow(RED, 14);
+    ctx.fillRect(x, y, 6, 6);
+  }
+  noGlow(); ctx.globalAlpha = 1;
+}
+function speedLines(amount, seed, radial = true) {
+  if (amount <= 0) return;
+  const r = rng(seed);
+  ctx.strokeStyle = `rgba(255,255,255,${0.35 * amount})`; ctx.lineWidth = 3;
+  for (let i = 0; i < 46; i++) {
+    if (radial) {
+      const a = r() * 6.283, r0 = 380 + r() * 300, r1 = r0 + 200 + r() * 500 * amount;
+      ctx.beginPath(); ctx.moveTo(W / 2 + Math.cos(a) * r0, H / 2 + Math.sin(a) * r0 * 1.6); ctx.lineTo(W / 2 + Math.cos(a) * r1, H / 2 + Math.sin(a) * r1 * 1.6); ctx.stroke();
+    } else {
+      const y = r() * H, x = r() * W, len = 200 + r() * 600;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + len * amount, y); ctx.stroke();
+    }
+  }
+}
+function chroma(px) {
+  if (px < 0.8) return;
+  const s = SCRATCH.getContext('2d'), tn = TINT.getContext('2d');
+  s.globalCompositeOperation = 'copy'; s.drawImage(cv, 0, 0);
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  // red channel shifted right, green+blue shifted left
+  tn.globalCompositeOperation = 'copy'; tn.drawImage(SCRATCH, 0, 0);
+  tn.globalCompositeOperation = 'multiply'; tn.fillStyle = '#00ffff'; tn.fillRect(0, 0, W, H);
+  ctx.globalCompositeOperation = 'copy'; ctx.drawImage(TINT, -px, 0);
+  tn.globalCompositeOperation = 'copy'; tn.drawImage(SCRATCH, 0, 0);
+  tn.globalCompositeOperation = 'multiply'; tn.fillStyle = '#ff0000'; tn.fillRect(0, 0, W, H);
+  ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(TINT, px, 0);
+  ctx.restore(); ctx.globalCompositeOperation = 'source-over';
+}
+function glitch(amount, seed) {
+  if (amount <= 0) return;
+  const s = SCRATCH.getContext('2d'); s.globalCompositeOperation = 'copy'; s.drawImage(cv, 0, 0);
+  const r = rng(seed);
+  for (let i = 0; i < 7; i++) {
+    const y = Math.floor(r() * H), h = 10 + Math.floor(r() * 90), dx = (r() - 0.5) * 140 * amount;
+    ctx.drawImage(SCRATCH, 0, y, W, h, dx, y, W, h);
+    if (r() < 0.4) { ctx.fillStyle = `rgba(255,42,77,${0.25 * amount})`; ctx.fillRect(0, y, W, h); }
+  }
+}
+function grain(t) {
+  ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = 0.09;
+  ctx.drawImage(GRAIN[Math.floor(t * 24) % 4], 0, 0, W, H);
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+}
+function spotlight(x, a) {
+  if (a <= 0) return;
+  const g = ctx.createLinearGradient(0, -200, 0, HORIZON);
+  g.addColorStop(0, `rgba(255,255,255,${0.02 * a})`); g.addColorStop(1, `rgba(255,255,255,${0.16 * a})`);
+  ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - 60, -300); ctx.lineTo(x + 60, -300); ctx.lineTo(x + 230, HORIZON + 10); ctx.lineTo(x - 230, HORIZON + 10); ctx.fill();
+  ctx.fillStyle = `rgba(255,255,255,${0.12 * a})`; ctx.beginPath(); ctx.ellipse(x, HORIZON + 8, 230, 22, 0, 0, 7); ctx.fill();
+}
+function ripples(x, t0, t, n = 3) {
+  for (let k = 0; k < n; k++) {
+    const a = ((t - t0 + k * 0.5) % 1.5) / 1.5;
+    ctx.strokeStyle = `rgba(255,255,255,${0.4 * (1 - a)})`; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(x, HORIZON + 6, 40 + a * 160, 6 + a * 18, 0, 0, 7); ctx.stroke();
+  }
+}
+
+// ---------- slam styles ----------
+function drawSlam(line, t, li) {
   if (!line.slam || line.slamTime == null) return;
-  const st = line.start + line.slamTime, age = t - st;
+  const age = t - (line.start + line.slamTime);
   if (age < 0) return;
-  const s = age < 0.25 ? lerp(1.9, 1, outBack(clamp(age / 0.25))) : 1;
-  const sh = age < 0.35 ? (1 - age / 0.35) * 18 : 0;
-  ctx.save(); ctx.translate(W / 2 + Math.sin(age * 90) * sh, 600 + Math.cos(age * 77) * sh); ctx.scale(s, s);
   let size = 170; font(size); while (ctx.measureText(line.slam).width > 980 && size > 60) { size -= 6; font(size); }
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  glow(RED, 60); ctx.fillStyle = RED; ctx.fillText(line.slam, 0, 0);
-  glow('#ff8095', 18); ctx.fillText(line.slam, 0, 0); noGlow();
-  ctx.restore(); ctx.textBaseline = 'alphabetic';
+  const style = li % 3;
+  const sh = age < 0.35 ? (1 - age / 0.35) * 18 * (0.5 + line.energy) : 0;
+  ctx.save(); ctx.translate(W / 2 + Math.sin(age * 90) * sh, 600 + Math.cos(age * 77) * sh);
+  if (style === 1) {
+    // letters drop in one by one
+    const chars = [...line.slam]; const total = ctx.measureText(line.slam).width; let x = -total / 2;
+    ctx.textAlign = 'left';
+    chars.forEach((ch, i) => {
+      const p = clamp((age - i * 0.045) / 0.18); const w = ctx.measureText(ch).width;
+      if (p > 0) { ctx.globalAlpha = p; glow(RED, 50); ctx.fillStyle = RED; ctx.fillText(ch, x, -80 * (1 - outBack(p))); }
+      x += w;
+    });
+  } else {
+    const s = age < 0.25 ? lerp(style ? 0.4 : 1.9, 1, outBack(clamp(age / 0.25))) : 1 + 0.02 * Math.sin(age * 3);
+    ctx.scale(s, s);
+    if (style === 2 && age < 0.5) { ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillText(line.slam, Math.sin(age * 200) * 12, 0); }
+    glow(RED, 60); ctx.fillStyle = RED; ctx.fillText(line.slam, 0, 0);
+    glow('#ff8095', 18); ctx.fillText(line.slam, 0, 0);
+  }
+  noGlow(); ctx.restore(); ctx.textBaseline = 'alphabetic'; ctx.globalAlpha = 1;
 }
 
 // ---------- main ----------
 window.draw = (t) => {
   const li = Math.max(0, TL.lines.findIndex((l, i) => t >= l.start && (i === TL.lines.length - 1 || t < TL.lines[i + 1].start)));
   const L = TL.lines[li];
-  const lt = t - L.start;
+  const lt = t - L.start, d = Math.max(0.5, (li + 1 < TL.lines.length ? TL.lines[li + 1].start : TL.duration) - L.start);
+  const sT = L.slamTime != null ? L.slamTime : d * 0.5;
+  const slamAge = t - (L.start + sT);
   const climax = TL.climax;
-  const intensity = clamp(li / (TL.lines.length - 1)) * 0.6 + (climax != null && t > climax ? 0.4 * Math.exp(-(t - climax) * 0.6) + 0.25 : 0);
+  const energy = L.energy ?? 0.5;
+  const intensity = clamp(energy * 0.8 + (climax != null && t > climax ? 0.3 * Math.exp(-(t - climax) * 0.6) : 0));
 
-  // cut punch-in
-  const punch = 1 + 0.05 * (1 - ease(clamp(lt / 0.35)));
+  // camera, with a whip-pan into every shot and a shake that grows with energy
+  const cam = camera(L, lt, d, sT);
+  const dir = li % 2 ? -1 : 1;
+  const whip = li > 0 ? 1 - ease(clamp(lt / 0.28)) : 0;
+  cam.x += dir * 760 * whip;
+  let shake = (slamAge > 0 && slamAge < 0.45 ? (1 - slamAge / 0.45) * 26 * energy : 0) + (energy > 0.8 ? 3 : 0);
+  if (climax != null && t > climax && t < climax + 0.7) shake += (1 - (t - climax) / 0.7) * 30;
+  cam.x += Math.sin(t * 97) * shake; cam.y += Math.cos(t * 83) * shake;
+
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-  ctx.setTransform(punch, 0, 0, punch, (W - W * punch) / 2, (H - H * punch) / 2);
-  if (climax != null && t > climax && t < climax + 0.6) {
-    const k = (1 - (t - climax) / 0.6) * 22;
-    ctx.translate(Math.sin(t * 97) * k, Math.cos(t * 83) * k);
-  }
-  drawBackground(t, intensity);
+  ctx.save(); applyCam(cam, 0.35); drawBackground(t, intensity); ctx.restore();
+  ctx.save(); applyCam(cam, 1);
 
-  // walk scene: red sun rising
   if (L.scene === 'walk') {
     const p = ease(clamp(lt / 3));
-    const sy = HORIZON - 40 - p * 220;
+    const sy = HORIZON - 40 - p * 240;
     glow(RED, 80); ctx.fillStyle = RED; ctx.beginPath(); ctx.arc(W / 2 + 160, sy, 110, 0, 7); ctx.fill(); noGlow();
     ctx.fillStyle = 'rgba(255,42,77,0.35)';
     for (let k = 0; k < 8; k++) { const ww = 220 - k * 22; ctx.fillRect(W / 2 + 160 - ww / 2 + Math.sin(t * 3 + k) * 8, HORIZON + 14 + k * 26, ww, 9); }
   }
   drawSea(t);
+  if (L.scene === 'streak' || (L.scene === 'getup' && lt > sT)) spotlight(L.scene === 'getup' ? W / 2 : 215, L.scene === 'getup' ? clamp((lt - sT) / 0.5) : clamp(lt / 1.2));
+  drawDust(t, energy);
 
   // figure
   const seatX = 215, seatY = HORIZON - 125;
   if (['couch', 'calendar', 'scroll', 'streak'].includes(L.scene)) {
+    const sink = L.scene === 'streak' ? ease(clamp((lt - 1) / 3)) * 70 : 0;
+    ctx.save(); ctx.translate(0, sink);
     chair(seatX, seatY + 10);
-    const breathe = Math.sin(t * 1.4) * 0.02;
-    const f = figure(seatX + 10, seatY - 8, { ...POSES.sit, torso: POSES.sit.torso + breathe });
-    phone(f.haR[0] + 6, f.haR[1] - 10, -0.5, t);
-    // phone light on face
+    const pose = { ...POSES.sit, torso: POSES.sit.torso + Math.sin(t * 1.4) * 0.02 };
+    if (L.scene === 'couch') { pose.faR += Math.sin(t * 9) * 0.06 * (Math.sin(t * 1.3) > 0); pose.head += Math.sin(t * 2.1) * 0.05; }
+    if (L.scene === 'calendar') pose.head = POSES.sit.head + Math.sin(t * 6) * 0.12 * clamp(Math.sin(t * 1.5) * 2);
+    if (L.scene === 'scroll') { pose.torso += 0.16; pose.head += 0.15; pose.faR += Math.sin(t * 14) * 0.08; }
+    if (L.scene === 'streak') { pose.torso -= 0.1 * clamp(lt / 3); pose.head += 0.3 * clamp(lt / 3); }
+    const f = figure(seatX + 10, seatY - 8, pose);
+    phone(f.haR[0] + 6, f.haR[1] - 10, -0.5, t * (L.scene === 'scroll' ? 2.5 : 1));
     const g = ctx.createRadialGradient(f.head[0] + 30, f.head[1] + 20, 10, f.head[0] + 30, f.head[1] + 20, 160);
-    g.addColorStop(0, 'rgba(160,210,255,0.25)'); g.addColorStop(1, 'rgba(160,210,255,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    g.addColorStop(0, 'rgba(160,210,255,0.25)'); g.addColorStop(1, 'rgba(160,210,255,0)'); ctx.fillStyle = g; ctx.fillRect(-500, 0, W + 1000, H);
+    ctx.restore();
+    if (sink > 5) ripples(seatX, 0, t);
   } else if (L.scene === 'getup') {
-    const st = L.slamTime != null ? L.start + L.slamTime : L.start + 0.6;
+    const st = L.start + sT;
     const p = ease(clamp((t - st + 0.15) / 0.55));
     const kick = clamp((t - st) / 1.2);
-    chair(seatX - kick * 520, seatY + 10 + kick * kick * 60, 1, -kick * 1.6);
+    chair(seatX - kick * 620, seatY + 10 + kick * kick * 60, 1, -kick * 1.6);
     const pose = p < 1 ? mixPose(POSES.sit, POSES.stand, p) : mixPose(POSES.stand, POSES.power, clamp((t - st - 0.6) / 0.4));
-    const hipY = lerp(seatY - 8, HORIZON - 196, p);
-    const f = figure(lerp(seatX + 10, W / 2, p), hipY, pose);
-    if (p < 0.6) phone(lerp(f.haR[0], 900, p * 1.6), lerp(f.haR[1], 1600, p * 1.6), p * 8, t);
-    // shockwave
+    if (p >= 1) { const br = Math.sin(t * 3) * 0.03; pose.uaL -= br; pose.uaR += br; }
+    const f = figure(lerp(seatX + 10, W / 2, p), lerp(seatY - 8, HORIZON - 196, p), pose);
+    if (p < 0.6) phone(lerp(f.haR[0], 1000, p * 1.6), lerp(f.haR[1], 1700, p * 1.6), p * 8, t);
     const sw = t - st - 0.4;
-    if (sw > 0 && sw < 1) { glow(RED, 30); ctx.strokeStyle = `rgba(255,42,77,${1 - sw})`; ctx.lineWidth = 6; ctx.beginPath(); ctx.ellipse(W / 2, HORIZON, 60 + sw * 600, 14 + sw * 60, 0, 0, 7); ctx.stroke(); noGlow(); }
+    if (sw > 0 && sw < 1.2) {
+      glow(RED, 30); ctx.lineWidth = 6;
+      for (let k = 0; k < 2; k++) { const s2 = sw - k * 0.18; if (s2 < 0) continue; ctx.strokeStyle = `rgba(255,42,77,${clamp(1 - s2)})`; ctx.beginPath(); ctx.ellipse(W / 2, HORIZON, 60 + s2 * 700, 14 + s2 * 70, 0, 0, 7); ctx.stroke(); }
+      noGlow();
+    }
   } else if (L.scene === 'walk') {
-    const x = lerp(140, W / 2 - 40, clamp(lt / (L.end - L.start)));
+    const x = lerp(140, W / 2 - 40, clamp(lt / d));
     const ph = lt * 6.5;
     figure(x, HORIZON - 196 - Math.abs(Math.sin(ph)) * 8, walkPose(ph));
+    ripples(x, 0, t, 2);
   }
 
-  // props
   if (L.scene === 'couch') propCouch(lt);
   if (L.scene === 'calendar') propCalendar(lt);
-  if (L.scene === 'scroll') propScroll(lt);
+  if (L.scene === 'scroll') propScroll(lt * 1.3);
   if (L.scene === 'streak') propStreak(lt);
+  ctx.restore();
 
+  // screen-space layer
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  drawSlam(L, t);
-  drawCaption(L, t);
-  // vignette + flash on cuts
+  speedLines(whip * 1.2, li * 7 + Math.floor(t * 30), false);
+  if (L.camera === 'crash' && slamAge > 0 && slamAge < 0.6) speedLines(1 - slamAge / 0.6, Math.floor(t * 30), true);
+  sparks(slamAge, li * 13 + 5, energy);
+  drawSlam(L, t, li);
+  if (L.camera === 'craneUp' || li === 0) {
+    const bar = 130 * (L.camera === 'craneUp' ? ease(clamp(lt / 0.8)) : 1 - ease(clamp((lt - 0.5) / 0.8)));
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, bar * 0.4); ctx.fillRect(0, H - bar, W, bar);
+  }
   const v = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.75);
-  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.6)'); ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
-  if (lt < 0.12 && li > 0) { ctx.fillStyle = `rgba(255,255,255,${0.35 * (1 - lt / 0.12)})`; ctx.fillRect(0, 0, W, H); }
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, `rgba(${Math.round(40 * intensity)},0,0,${0.55 + 0.15 * intensity})`); ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+
+  // post: chromatic split and glitch on hits, grain always
+  let ca = energy > 0.8 ? 3 : 0;
+  if (slamAge > 0 && slamAge < 0.35) ca += (1 - slamAge / 0.35) * 16 * (0.4 + energy);
+  if (whip > 0.3) ca += whip * 10;
+  chroma(ca);
+  if (energy >= 0.5 && slamAge > 0 && slamAge < 0.22) glitch(1 - slamAge / 0.22, Math.floor(t * 30));
+  if (climax != null && t > climax && t < climax + 0.3) glitch(1 - (t - climax) / 0.3, Math.floor(t * 30) + 3);
+  grain(t);
+  drawCaption(L, t); // after the glitches so the words stay readable
+  if (lt < 0.1 && li > 0) { ctx.fillStyle = `rgba(255,255,255,${0.3 * (1 - lt / 0.1)})`; ctx.fillRect(0, 0, W, H); }
   if (climax != null && t > climax && t < climax + 0.2) { ctx.fillStyle = `rgba(255,42,77,${0.45 * (1 - (t - climax) / 0.2)})`; ctx.fillRect(0, 0, W, H); }
   if (TL.scratch) { font(30, 800); ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.textAlign = 'center'; ctx.fillText('SCRATCH TIMING - NO VOICE', W / 2, H - 60); }
 };

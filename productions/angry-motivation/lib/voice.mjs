@@ -87,3 +87,31 @@ export async function voiceLine({ text, voiceId, stability = 0.0, cacheDir, scra
 }
 
 export { stripTags };
+
+// Qwen3-TTS (local, open weights). Each line's delivery comes from `emotion`
+// (a plain-English acting note); bracket tags in `say` are dropped from the text.
+// All uncached lines go to one Python run so the model loads once.
+export async function voiceLinesQwen(lines, { speaker = 'ryan', language = 'English', cacheDir }) {
+  fs.mkdirSync(cacheDir, { recursive: true });
+  const python = process.env.QWEN_TTS_PYTHON || 'python3';
+  const model = process.env.QWEN_TTS_MODEL || 'Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice';
+  const device = process.env.QWEN_TTS_DEVICE || 'cpu';
+  const items = lines.map((ln) => {
+    const text = stripTags(ln.say);
+    const tags = [...ln.say.matchAll(/\[([^\]]+)\]/g)].map((m) => m[1]).join(', ');
+    const instruct = ln.emotion || (tags ? `Speak ${tags}.` : '');
+    const hash = crypto.createHash('sha1').update(JSON.stringify([text, instruct, speaker, language, model])).digest('hex').slice(0, 16);
+    return { text, instruct, wav: path.join(cacheDir, `q-${hash}.wav`), words: path.join(cacheDir, `q-${hash}.json`) };
+  });
+  const todo = items.filter((it) => !fs.existsSync(it.wav) || !fs.existsSync(it.words));
+  if (todo.length) {
+    const job = path.join(cacheDir, 'qwen-job.json');
+    fs.writeFileSync(job, JSON.stringify({ model, speaker, language, device, lines: todo }));
+    console.log(`qwen3-tts: voicing ${todo.length} line(s) on ${device}…`);
+    execFileSync(python, [path.join(path.dirname(new URL(import.meta.url).pathname), 'qwen_voice.py'), job], { stdio: ['ignore', 'inherit', 'inherit'] });
+  }
+  return items.map((it) => {
+    const meta = JSON.parse(fs.readFileSync(it.words, 'utf8'));
+    return { file: it.wav, words: meta.words, duration: meta.duration, heard: meta.heard };
+  });
+}

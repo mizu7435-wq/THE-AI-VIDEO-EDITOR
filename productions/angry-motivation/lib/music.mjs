@@ -1,6 +1,9 @@
-// Background score, generated from scratch (no licensing questions):
-// dark drone + minor pad + heartbeat kick, a riser into the climax line,
-// an impact on it, a driving beat after it, and whooshes on every cut.
+// Background score, generated from scratch (no licensing questions), that follows
+// the emotion: every script line is a section with its own `energy` (0 calm .. 1 rage).
+// Energy sets the tempo (about 78 bpm sarcastic, 124 bpm shouting) and which layers play:
+//   low: drone, pad, heartbeat     mid: + kick, bass pulse, hats
+//   high: + snare, 16th hats, distorted bass     slams: braam stinger
+// plus a riser and impact into the climax line and whooshes on every cut.
 import fs from 'node:fs';
 
 const SR = 44100;
@@ -13,18 +16,31 @@ function mulberry32(a) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-
 const midi = (n) => 440 * Math.pow(2, (n - 69) / 12);
+const CHORDS = [[57, 60, 64], [53, 57, 60], [50, 53, 57], [52, 56, 59], [57, 60, 64], [53, 57, 60]];
 
-export function makeScore({ duration, cuts = [], climax = null, bpm = 70, out }) {
+export function makeScore({ duration, sections, cuts = [], slams = [], climax = null, out }) {
   const N = Math.ceil(duration * SR);
   const L = new Float32Array(N);
   const R = new Float32Array(N);
   const rnd = mulberry32(7);
-  const beat = 60 / bpm;
-  const post = (t) => climax !== null && t >= climax;
+  const secAt = (t) => { let k = 0; for (let i = 0; i < sections.length; i++) if (t >= sections[i].start - 0.05) k = i; return k; };
 
-  // Drone: detuned saws, low-passed, slowly breathing.
+  // Smoothed energy curve, sample-accurate (0.35 s glide between sections).
+  const E = new Float32Array(N);
+  {
+    let e = sections[0].energy;
+    const a = 1 - Math.exp(-1 / (0.35 * SR));
+    for (let i = 0; i < N; i++) { e += a * (sections[secAt(i / SR)].energy - e); E[i] = e; }
+  }
+
+  const add = (start, len, fn, pan = 0) => {
+    const a = Math.max(0, Math.floor(start * SR));
+    const b = Math.min(N, Math.floor((start + len) * SR));
+    for (let i = a; i < b; i++) { const v = fn((i - a) / SR, i); L[i] += v * (1 - pan); R[i] += v * (1 + pan); }
+  };
+
+  // Drone: detuned saws, filter opens with energy.
   {
     const f = [midi(33), midi(33) * 1.004, midi(40)];
     const ph = [0, 0.3, 0.6];
@@ -33,64 +49,95 @@ export function makeScore({ duration, cuts = [], climax = null, bpm = 70, out })
       const t = i / SR;
       let s = 0;
       for (let k = 0; k < 3; k++) { ph[k] = (ph[k] + f[k] / SR) % 1; s += ph[k] * 2 - 1; }
-      const cut = 180 + 120 * Math.sin(t * 0.35) + (post(t) ? 260 : 0);
+      const cut = 150 + 550 * E[i] + 80 * Math.sin(t * 0.35);
       const a = 1 - Math.exp((-2 * Math.PI * cut) / SR);
       lpL += a * (s - lpL); lpR += a * (s * 0.97 - lpR);
-      const fade = Math.min(1, t / 2.5);
-      L[i] += lpL * 0.09 * fade; R[i] += lpR * 0.09 * fade;
+      const g = 0.085 * Math.min(1, t / 2);
+      L[i] += lpL * g; R[i] += lpR * g;
     }
   }
 
-  // Pad: Am - F - Dm - E, two bars each, soft sines with octave shimmer after the climax.
-  {
-    const chords = [[57, 60, 64], [53, 57, 60], [50, 53, 57], [52, 56, 59]];
-    const len = beat * 8;
-    for (let i = 0; i < N; i++) {
-      const t = i / SR;
-      const idx = Math.floor(t / len);
-      const local = t - idx * len;
-      const env = Math.min(1, local / 1.2) * Math.min(1, (len - local) / 0.8);
-      const ch = chords[idx % chords.length];
-      let s = 0;
-      for (const n of ch) {
-        const fr = midi(n);
-        s += Math.sin(2 * Math.PI * fr * t) + 0.25 * Math.sin(4 * Math.PI * fr * t);
-        if (post(t)) s += 0.35 * Math.sin(2 * Math.PI * fr * 2 * t + 0.5);
-      }
-      const g = 0.022 * env * Math.min(1, t / 4);
-      L[i] += s * g * (1 + 0.15 * Math.sin(t * 0.7));
-      R[i] += s * g * (1 - 0.15 * Math.sin(t * 0.7));
+  // Pad: one chord per section, louder when calm, octave shimmer when loud.
+  for (let i = 0; i < N; i++) {
+    const t = i / SR, si = secAt(t), sec = sections[si];
+    const local = t - sec.start;
+    const env = Math.min(1, Math.max(0, local + 0.3) / 0.9);
+    const ch = CHORDS[si % CHORDS.length];
+    let s = 0;
+    for (const n of ch) {
+      const fr = midi(n);
+      s += Math.sin(2 * Math.PI * fr * t) + 0.25 * Math.sin(4 * Math.PI * fr * t) + E[i] * 0.3 * Math.sin(4 * Math.PI * fr * t + 0.5);
     }
+    const g = 0.02 * env * (1.25 - 0.5 * E[i]) * Math.min(1, t / 3);
+    L[i] += s * g * (1 + 0.15 * Math.sin(t * 0.7)); R[i] += s * g * (1 - 0.15 * Math.sin(t * 0.7));
   }
 
-  const add = (start, len, fn, pan = 0) => {
-    const a = Math.max(0, Math.floor(start * SR));
-    const b = Math.min(N, Math.floor((start + len) * SR));
-    for (let i = a; i < b; i++) {
-      const v = fn((i - a) / SR);
-      L[i] += v * (1 - pan); R[i] += v * (1 + pan);
-    }
-  };
-  const kick = (t0, gain, f0 = 70, f1 = 38, dec = 0.28) => {
+  const kick = (t0, gain, f0 = 80, f1 = 40, dec = 0.22) => {
     let ph = 0;
     add(t0, dec * 3, (t) => {
-      const f = f1 + (f0 - f1) * Math.exp(-t * 18);
+      const f = f1 + (f0 - f1) * Math.exp(-t * 20);
       ph += (2 * Math.PI * f) / SR;
-      return Math.sin(ph) * Math.exp(-t / dec) * gain;
+      return Math.tanh(Math.sin(ph) * 1.4) * Math.exp(-t / dec) * gain;
+    });
+  };
+  const hat = (t0, gain, pan) => { let hp = 0, prev = 0; add(t0, 0.06, (x) => { const n = rnd() * 2 - 1; hp = 0.85 * (hp + n - prev); prev = n; return hp * Math.exp(-x * 70) * gain; }, pan); };
+  const snare = (t0, gain) => { add(t0, 0.25, (x) => ((rnd() * 2 - 1) * 0.8 + Math.sin(2 * Math.PI * 190 * x) * 0.5) * Math.exp(-x * 18) * gain); };
+  const bassNote = (t0, len, freq, gain, drive) => {
+    let ph = 0, lp = 0;
+    add(t0, len, (x) => {
+      ph = (ph + freq / SR) % 1;
+      const s = ph * 2 - 1;
+      lp += 0.08 * (s - lp);
+      const env = Math.min(1, x / 0.005) * Math.exp(-x * 5);
+      return Math.tanh(lp * drive) * env * gain;
     });
   };
 
-  // Heartbeat before the climax, full beat after it.
-  for (let t = 2 * beat; t < duration - 0.5; t += beat) {
-    if (post(t)) {
-      kick(t, 0.55, 90, 42, 0.22);
-      if (Math.round(t / beat) % 2 === 1) {
-        add(t, 0.18, (x) => (rnd() * 2 - 1) * Math.exp(-x * 28) * 0.12); // snare-ish noise
+  // Rhythm, section by section, each on its own tempo grid.
+  sections.forEach((sec, si) => {
+    const bpm = sec.bpm || Math.round(70 + 54 * sec.energy);
+    const beat = 60 / bpm;
+    const end = si + 1 < sections.length ? sections[si + 1].start : duration - 1.2;
+    const root = midi(CHORDS[si % CHORDS.length][0] - 24);
+    const e = sec.energy;
+    let n = 0;
+    for (let t = sec.start; t < end - 0.05; t += beat / 2, n++) {
+      if (climax !== null && t > climax - 3 && t < climax) continue; // riser owns this space
+      const onBeat = n % 2 === 0, beatNo = Math.floor(n / 2);
+      if (e < 0.45) {
+        if (onBeat && beatNo % 2 === 0) { kick(t, 0.3, 62, 36, 0.2); kick(t + 0.2, 0.17, 58, 36, 0.15); }
+      } else {
+        if (onBeat) kick(t, 0.35 + 0.35 * e, 85, 40, 0.2);
+        bassNote(t, beat / 2, root, 0.06 + 0.1 * e, e > 0.8 ? 6 : 2);
+        hat(t + (onBeat ? 0 : 0), 0.05 + 0.06 * e, onBeat ? -0.3 : 0.3);
+        if (e > 0.85) hat(t + beat / 4, 0.05, 0.2);
+        if (e >= 0.6 && onBeat && beatNo % 2 === 1) snare(t, 0.18 + 0.1 * e);
       }
-    } else if (climax === null || t < climax - 3.2) {
-      kick(t, 0.32, 62, 36, 0.2);
-      kick(t + 0.22, 0.18, 58, 36, 0.16);
     }
+    // Calm closing section: slow piano-like arpeggio.
+    if (e < 0.35 && si === sections.length - 1) {
+      const notes = CHORDS[si % CHORDS.length].concat([CHORDS[si % CHORDS.length][0] + 12]);
+      let k = 0;
+      for (let t = sec.start + 0.3; t < duration - 1; t += beat, k++) {
+        const fr = midi(notes[k % notes.length] + 12);
+        add(t, 1.6, (x) => (Math.sin(2 * Math.PI * fr * x) + 0.3 * Math.sin(4 * Math.PI * fr * x)) * Math.exp(-x * 2.6) * 0.05, (k % 2 ? 0.3 : -0.3));
+      }
+    }
+  });
+
+  // Braam stinger under every slam word, scaled by that line's energy.
+  for (const s of slams) {
+    const e = sections[secAt(s.time)].energy;
+    const fr = [midi(33), midi(40), midi(45)];
+    const ph = [0, 0, 0];
+    let lp = 0;
+    add(s.time, 1.6, (x) => {
+      let v = 0;
+      for (let k = 0; k < 3; k++) { ph[k] = (ph[k] + fr[k] * (1 + 0.003 * k) / SR) % 1; v += ph[k] * 2 - 1; }
+      const cut = 200 + 2200 * Math.exp(-x * 3) * (0.5 + e);
+      lp += (1 - Math.exp((-2 * Math.PI * cut) / SR)) * (v - lp);
+      return Math.tanh(lp * 1.5) * Math.min(1, x / 0.02) * Math.exp(-x * 1.6) * (0.08 + 0.14 * e);
+    });
   }
 
   // Riser into the climax, then the impact.
@@ -99,10 +146,8 @@ export function makeScore({ duration, cuts = [], climax = null, bpm = 70, out })
     let lp = 0;
     add(rs, climax - rs, (x) => {
       const p = x / (climax - rs);
-      const a = 0.02 + 0.5 * p * p;
-      lp += a * ((rnd() * 2 - 1) - lp);
-      const tone = Math.sin(2 * Math.PI * (120 + 900 * p * p) * x) * 0.05 * p;
-      return (lp * 0.25 + tone) * p;
+      lp += (0.02 + 0.5 * p * p) * ((rnd() * 2 - 1) - lp);
+      return (lp * 0.3 + Math.sin(2 * Math.PI * (120 + 900 * p * p) * x) * 0.05 * p) * p;
     });
     kick(climax, 1.0, 110, 28, 0.9);
     add(climax, 1.2, (x) => (rnd() * 2 - 1) * Math.exp(-x * 6) * 0.22);
@@ -112,10 +157,8 @@ export function makeScore({ duration, cuts = [], climax = null, bpm = 70, out })
   for (const c of cuts) {
     let lp = 0;
     add(Math.max(0, c - 0.25), 0.5, (x) => {
-      const p = x / 0.5;
-      const env = Math.sin(Math.PI * p);
-      const a = 0.03 + 0.25 * env;
-      lp += a * ((rnd() * 2 - 1) - lp);
+      const env = Math.sin(Math.PI * x / 0.5);
+      lp += (0.03 + 0.25 * env) * ((rnd() * 2 - 1) - lp);
       return lp * env * 0.35;
     }, 0.3 * Math.sin(c));
   }
@@ -123,8 +166,7 @@ export function makeScore({ duration, cuts = [], climax = null, bpm = 70, out })
   // Fade out, soft clip, normalize, 16-bit WAV.
   let peak = 0;
   for (let i = 0; i < N; i++) {
-    const t = i / SR;
-    const fo = Math.min(1, (duration - t) / 1.5);
+    const fo = Math.min(1, (duration - i / SR) / 1.5);
     L[i] = Math.tanh(L[i] * 1.2 * fo); R[i] = Math.tanh(R[i] * 1.2 * fo);
     peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i]));
   }

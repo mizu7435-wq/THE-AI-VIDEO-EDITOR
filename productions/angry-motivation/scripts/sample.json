@@ -1,40 +1,76 @@
 {
   "title": "Tired of what?",
   "voice": "pNInz6obpgDQGcFmaJgB",
-  "voiceNote": "Adam (ElevenLabs premade): brash, firm. Alternatives: SOYHLrjzK2X1ezoPC6cr Harry (fierce), N2lVS1w4EtoT3dr4eOWO Callum (gravelly).",
   "stability": 0.0,
   "censorCaptions": true,
-  "music": { "bpm": 70, "mood": "dark" },
+  "music": {
+    "bpm": 70,
+    "mood": "dark"
+  },
   "lines": [
     {
       "scene": "couch",
       "say": "[sighs] Oh, you're tired? [sarcastically] Tired of what, exactly? Sitting?",
-      "slam": "TIRED?", "slamAt": "tired"
+      "slam": "TIRED?",
+      "slamAt": "tired",
+      "energy": 0.3,
+      "camera": "slowPush",
+      "emotion": "Dry, sarcastic and condescending. Begin with a tired, disappointed sigh, then mock them slowly, as if you can't believe their excuse."
     },
     {
       "scene": "calendar",
       "say": "[annoyed] You've been starting on Monday for three fucking years.",
-      "slam": "MONDAY.", "slamAt": "monday"
+      "slam": "MONDAY.",
+      "slamAt": "monday",
+      "energy": 0.5,
+      "camera": "dutch",
+      "emotion": "Annoyed and impatient, voice getting louder, biting sarcasm, spit out 'three fucking years' with disgust."
     },
     {
       "scene": "scroll",
       "say": "Four hours of scrolling a day... [angry] and then you tell me you don't have time.",
-      "slam": "NO TIME?", "slamAt": "time"
+      "slam": "NO TIME?",
+      "slamAt": "time",
+      "energy": 0.65,
+      "camera": "lowAngle",
+      "emotion": "Starts calm and mocking, then snaps into anger, raising the voice sharply on 'and then you tell me you don't have time'."
     },
     {
       "scene": "streak",
       "say": "Nobody quits all at once. You quit one skipped day at a time.",
-      "slam": "ONE SKIP.", "slamAt": "skipped"
+      "slam": "ONE SKIP.",
+      "slamAt": "skipped",
+      "energy": 0.55,
+      "camera": "track",
+      "emotion": "Cold, hard and intense. Slow and deliberate, quietly furious, every word heavy."
     },
     {
       "scene": "getup",
-      "say": "[shouting] So get up! Do one thing. Right now. I don't care how small!",
-      "slam": "GET UP.", "slamAt": "up", "climax": true
+      "say": "[shouting] So GET UP! Do ONE thing. RIGHT NOW! I don't care how small!",
+      "slam": "GET UP.",
+      "slamAt": "up",
+      "climax": true,
+      "energy": 1.0,
+      "camera": "crash",
+      "emotion": "Screaming at the top of your lungs, furious and explosive like a drill sergeant who has completely lost patience. Loud, fast, aggressive, voice cracking with rage."
     },
     {
       "scene": "walk",
       "say": "[quietly] Nobody is coming to save you. [firmly] Good. Save yourself.",
-      "slam": "SAVE YOURSELF.", "slamAt": "save", "slamNth": 2
+      "slam": "SAVE YOURSELF.",
+      "slamAt": "save",
+      "slamNth": 2,
+      "energy": 0.25,
+      "camera": "craneUp",
+      "emotion": "Low, quiet and intense, almost a whisper at first, then firm and proud on 'Good. Save yourself.'"
     }
-  ]
+  ],
+  "voiceProvider": "qwen",
+  "qwen": {
+    "speaker": "ryan",
+    "language": "English"
+  },
+  "elevenlabs": {
+    "note": "Used with --voice=elevenlabs. Voice ids: Adam pNInz6obpgDQGcFmaJgB (default), Harry SOYHLrjzK2X1ezoPC6cr, Callum N2lVS1w4EtoT3dr4eOWO."
+  }
 }
