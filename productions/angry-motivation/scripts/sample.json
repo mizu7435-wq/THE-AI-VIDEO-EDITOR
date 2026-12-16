@@ -1,0 +1,85 @@
+{
+  "title": "Fun fact",
+  "voice": "pNInz6obpgDQGcFmaJgB",
+  "stability": 0.0,
+  "censorCaptions": true,
+  "music": {
+    "bpm": 70,
+    "mood": "dark"
+  },
+  "lines": [
+    {
+      "scene": "fact",
+      "mood": "warm",
+      "camera": "factPush",
+      "energy": 0.05,
+      "say": "Fun fact. Your brain burns about twenty percent of your body's energy... even though it's only two percent of your weight.",
+      "emotion": "Calm, curious and friendly, like a relaxed science documentary narrator sharing a fascinating fact. Warm, clear, unhurried."
+    },
+    {
+      "scene": "couch",
+      "turn": true,
+      "camera": "dutch",
+      "energy": 0.3,
+      "say": "[sarcastically] Honestly impressive... considering how little of it you're using.",
+      "slam": "IMPRESSIVE.",
+      "slamAt": "impressive",
+      "emotion": "Dry, deadpan sarcasm with fake admiration. A tiny pause, then a slow, condescending, passive-aggressive delivery, almost amused."
+    },
+    {
+      "scene": "calendar",
+      "camera": "lowAngle",
+      "energy": 0.4,
+      "say": "[fake cheerful] But hey, Monday's coming! Big plans, right? Same as last Monday. And the one before that.",
+      "slam": "BIG PLANS.",
+      "slamAt": "plans",
+      "emotion": "Fake cheerful and bright at first, mocking enthusiasm, then flat and unimpressed on 'Same as last Monday. And the one before that.'"
+    },
+    {
+      "scene": "scroll",
+      "camera": "slowPush",
+      "energy": 0.5,
+      "say": "No, no, take your time. Scroll a little more. I'm sure the answer is in the next video.",
+      "slam": "NEXT VIDEO.",
+      "slamAt": "video",
+      "emotion": "Overly polite and patient in a passive-aggressive way, sweet but clearly irritated underneath, dripping with sarcasm."
+    },
+    {
+      "scene": "scroll",
+      "camera": "crash",
+      "energy": 0.95,
+      "lashout": true,
+      "say": "[screaming] IT'S NOT THERE!",
+      "slam": "IT'S NOT THERE!",
+      "slamAt": "there",
+      "emotion": "Sudden explosive screaming at the top of your lungs, raw and furious, voice cracking and straining, totally losing it for one second."
+    },
+    {
+      "scene": "streak",
+      "camera": "track",
+      "energy": 0.6,
+      "say": "And you didn't fail, by the way. Failing would mean you actually tried.",
+      "slam": "TRIED.",
+      "slamAt": "tried",
+      "emotion": "Cold, quiet and cutting. Calm sarcasm with contempt, slow, letting the insult land."
+    },
+    {
+      "scene": "getup",
+      "camera": "crash",
+      "energy": 1.0,
+      "climax": true,
+      "say": "[screaming] So put the damn phone down... and GET UP! Do ONE thing! RIGHT NOW!",
+      "slam": "GET UP.",
+      "slamAt": "up",
+      "emotion": "Starts with a low, shaking growl on 'So put the damn phone down', then breaks into full-throated screaming, raw and furious, voice cracking with rage on 'GET UP! Do ONE thing! RIGHT NOW!'"
+    }
+  ],
+  "voiceProvider": "qwen",
+  "qwen": {
+    "speaker": "ryan",
+    "language": "English"
+  },
+  "elevenlabs": {
+    "note": "Used with --voice=elevenlabs. Voice ids: Adam pNInz6obpgDQGcFmaJgB (default), Harry SOYHLrjzK2X1ezoPC6cr, Callum N2lVS1w4EtoT3dr4eOWO."
+  }
+}

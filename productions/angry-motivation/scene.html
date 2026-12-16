@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: Montserrat; font-weight: 800; src: url(node_modules/@fontsource/montserrat/files/montserrat-latin-800-normal.woff2); }
+@font-face { font-family: Montserrat; font-weight: 900; src: url(node_modules/@fontsource/montserrat/files/montserrat-latin-900-normal.woff2); }
+html, body { margin: 0; background: #000; }
+canvas { width: 360px; height: 640px; }
+</style></head>
+<body><canvas id="c" width="1080" height="1920"></canvas>
+<script src="scene.js"></script>
+<script>
+// Preview in a browser: open scene.html?preview (needs out/timeline.json next to it, e.g. via a local server)
+if (location.search.includes('preview')) {
+  fetch('out/timeline.json').then(r => r.json()).then(async tl => {
+    await document.fonts.load('900 40px Montserrat'); await document.fonts.load('800 40px Montserrat');
+    setup(tl); const t0 = performance.now();
+    const loop = () => { draw(((performance.now() - t0) / 1000) % tl.duration); requestAnimationFrame(loop); }; loop();
+  });
+}
+</script>
+</body></html>
