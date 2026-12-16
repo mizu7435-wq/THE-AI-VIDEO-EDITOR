@@ -1,0 +1,16 @@
+{
+  "name": "angry-motivation",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Short animated tough-love motivation videos: ElevenLabs v3 angry voice, neon stick-figure animation, generated background score, word-timed captions.",
+  "type": "module",
+  "scripts": {
+    "sample": "node make.mjs scripts/sample.json --out=out/sample.mp4",
+    "scratch": "node make.mjs scripts/sample.json --out=out/sample-scratch.mp4 --scratch"
+  },
+  "dependencies": {
+    "@fontsource/montserrat": "^5.2.8",
+    "playwright": "^1.50.0"
+  },
+  "license": "MIT"
+}
