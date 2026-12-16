@@ -109,12 +109,13 @@ await page.evaluate(async (tl) => {
   window.setup(tl);
 }, timeline);
 
+// Encoded at about 9 MB per 40 s: small enough to send to a phone and post.
 const silent = path.join(work, 'frames.mp4');
 let [from, to] = [0, duration];
 if (args.preview) { [from, to] = String(args.preview).split('-').map(Number); }
 const nFrames = Math.ceil((to - from) * fps);
 const ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-',
-  '-c:v', 'libx264', '-preset', 'medium', '-crf', '19', '-pix_fmt', 'yuv420p', silent], { stdio: ['pipe', 'inherit', 'inherit'] });
+  '-c:v', 'libx264', '-preset', 'slow', '-crf', '27', '-maxrate', '2.5M', '-bufsize', '5M', '-pix_fmt', 'yuv420p', silent], { stdio: ['pipe', 'inherit', 'inherit'] });
 const t0 = Date.now();
 for (let f = 0; f < nFrames; f++) {
   const b64 = await page.evaluate((tt) => { window.draw(tt); return document.getElementById('c').toDataURL('image/jpeg', 0.92).slice(23); }, from + f / fps);
@@ -132,5 +133,5 @@ const mixFilter = scratch
   : `[1:a]asplit=2[v1][sc];[2:a][sc]sidechaincompress=threshold=0.03:ratio=8:attack=15:release=350:makeup=1[duck];[duck]volume=0.55[mus];[v1][mus]amix=inputs=2:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=11[a]`;
 execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', silent, '-ss', String(from), '-t', String(to - from), '-i', voiceWav,
   '-ss', String(from), '-t', String(to - from), '-i', musicFile,
-  '-filter_complex', mixFilter, '-map', '0:v', '-map', '[a]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-ar', '44100', '-shortest', out]);
+  '-filter_complex', mixFilter, '-map', '0:v', '-map', '[a]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '128k', '-ar', '44100', '-shortest', '-movflags', '+faststart', out]);
 console.log(`wrote ${out} (${(to - from).toFixed(1)}s)`);
