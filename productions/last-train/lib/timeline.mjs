@@ -4,10 +4,10 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 
-export const GAP = 0.12; // breath between lines in a beat
-export const CUT_PRE = 0.15;
+export const GAP = 0.34; // breath between lines in a beat
+export const CUT_PRE = 0.3;
 // Stickmotion-style pace: the narrator and you talk fast; Elias takes his time.
-export const TEMPO = { nar: 1.18, you: 1.12, elias: 1.06, girl: 1.02, ann: 1.0 };
+export const TEMPO = { nar: 1.0, you: 1.02, elias: 0.98, girl: 0.96, ann: 0.95 };
 
 // Censor swears in captions only (the audio keeps them).
 const SWEARS = /\b(fuck\w*|shit\w*|ass|hell|damn\w*|goddamn)\b/gi;
@@ -21,7 +21,7 @@ export function lineJobs(ep, cacheDir) {
       const key = JSON.stringify([ln.who, ln.say, ln.emo || '', v]);
       const h = crypto.createHash('sha1').update(key).digest('hex').slice(0, 14);
       out.push({ bi, li, who: ln.who, text: ln.say, instruct: ln.emo || '', wav: path.join(cacheDir, `${ln.who}-${h}.wav`), words: path.join(cacheDir, `${ln.who}-${h}.json`),
-        tempo: TEMPO[ln.who] || 1, proc: path.join(cacheDir, 'proc', `${ln.who}-${h}-${TEMPO[ln.who] || 1}.wav`), pwords: path.join(cacheDir, 'proc', `${ln.who}-${h}-${TEMPO[ln.who] || 1}.json`) });
+        tempo: TEMPO[ln.who] || 1, proc: path.join(cacheDir, 'proc2', `${ln.who}-${h}-${TEMPO[ln.who] || 1}.wav`), pwords: path.join(cacheDir, 'proc2', `${ln.who}-${h}-${TEMPO[ln.who] || 1}.json`) });
     }
   }
   return out;
@@ -41,7 +41,7 @@ export function voice(ep, cacheDir, { python, models, device = 'cpu' }) {
 }
 
 export function align(jobs, python) {
-  fs.mkdirSync(path.join(path.dirname(jobs[0].wav), 'proc'), { recursive: true });
+  fs.mkdirSync(path.dirname(jobs[0].proc), { recursive: true });
   const todo = jobs.filter((j) => fs.existsSync(j.wav) && (!fs.existsSync(j.pwords) || !fs.existsSync(j.proc)));
   if (!todo.length) return;
   const f = path.join(path.dirname(jobs[0].wav), 'align-job.json');
@@ -77,24 +77,28 @@ export function build(ep, jobs, { scratch = false } = {}) {
       let meta;
       if (scratch || !fs.existsSync(j.pwords)) meta = estimate(ln.say);
       else meta = JSON.parse(fs.readFileSync(j.pwords, 'utf8'));
+      // The processed wav starts on speech (silence trimmed), but CTC often places a short opening
+      // interjection ("Ah.", "Oh,", "So") late. Pin the first word to the start of the audio.
+      if (meta.words && meta.words[0] && meta.words[0].start > 0.05) meta.words[0].start = 0.03;
       const L = { beat: bi, who: ln.who, text: ln.say, caption: censor(ln.say), start: lt, end: lt + meta.duration,
         words: meta.words.map((w) => ({ text: censor(w.text), start: lt + w.start, end: lt + w.end })),
         wav: scratch || !fs.existsSync(j.proc) ? null : j.proc, shake: ln.shake || 0 };
-      if (ln.look) cams.push({ t: lt, to: ln.look, punch: !!ln.punch });
+      const w0 = L.words[0] ? L.words[0].start : lt;
+      if (ln.look) cams.push({ t: Math.max(lt, w0 - 0.08), to: ln.look, punch: !!ln.punch });
       if (ln.state) L.state = ln.state;
       if (ln.label) {
         const lab = Array.isArray(ln.label) ? ln.label : [ln.label];
         for (const lb of lab) {
-          let at = lt + 0.15;
+          let at = w0 + 0.1;
           if (lb.word) { const w = L.words.find((x) => x.text.toLowerCase().includes(lb.word.toLowerCase())); if (w) at = w.start; }
-          labels.push({ beat: bi, t: at, text: lb.t, at: lb.at, dur: Math.max(2.0, Math.min(3.2, L.end - at + 0.6)) });
+          labels.push({ beat: bi, t: at, text: lb.t, at: lb.at, dur: Math.max(2.8, Math.min(4.2, L.end - at + 1.0)) });
         }
       }
       for (const [name, off] of ln.sfx || []) sfx.push({ name, t: lt + off });
       lines.push(L); bl.push(L);
       lt = L.end + GAP;
     }
-    const end = b.lines?.length ? (bl[bl.length - 1].end + (b.post ?? 0.12)) : start + (b.dur || 1);
+    const end = b.lines?.length ? (bl[bl.length - 1].end + (b.post ?? 0.5)) : start + (b.dur || 1);
     const dur = Math.max(end - start, b.dur || 0);
     for (const [name, off] of b.sfx || []) sfx.push({ name, t: start + off });
     for (const lb of b.labels || []) labels.push({ beat: bi, t: start + (lb.at_t || 0.2), text: lb.t, at: lb.at, dur: 2.6 });

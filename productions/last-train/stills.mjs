@@ -12,8 +12,8 @@ fs.mkdirSync('out/stills', { recursive: true });
 const times = (process.argv[2] || '').split(',').filter(Boolean).map((s) => s.startsWith('b') ? tl.beats[+s.slice(1)].start + 0.9 : +s);
 const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 400, height: 700 } });
 p.on('console', (m) => console.log('[page]', m.text())); p.on('pageerror', (e) => console.log('[err]', e.message));
-await p.goto(pathToFileURL(path.resolve('web/index.html')).href);
-await p.evaluate(async (tl) => { await document.fonts.load('40px PS2P'); await document.fonts.load('900 40px MontBlack'); window.setup(tl); }, tl);
+await p.goto(pathToFileURL(path.resolve(process.env.LT_WEB || 'web2/index.html')).href);
+await p.evaluate(async (tl) => { await document.fonts.load('900 40px MontBlack'); await document.fonts.load('40px Hand'); window.setup(tl); }, tl);
 for (const t of times) { const d = await p.evaluate((t) => { window.draw(t); return document.getElementById('c').toDataURL('image/jpeg', 0.85).slice(23); }, t); fs.writeFileSync(`out/stills/${t.toFixed(2)}.jpg`, Buffer.from(d, 'base64')); }
 console.log('duration', tl.duration.toFixed(1), 'beats', tl.beats.length);
 await b.close();

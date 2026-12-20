@@ -1,6 +1,6 @@
 # The Last Train
 
-A pixel-art supernatural mystery series in vertical POV episodes (1080×1920): **you** are the greedy
+A hand-drawn cartoon supernatural mystery series in vertical POV episodes (1080×1920): **you** are the greedy
 protagonist, a narrator talks to you in second person, the camera punches in on whatever is being
 described, object tags pop up, and every episode ends with a choice the viewers vote on.
 
@@ -24,9 +24,11 @@ node make.mjs episodes/ep01.mjs --out=out/ep01.mp4
   notes, camera moves (`look`, `punch`, `shake`), object tags (`label`), sound cues and the music section of each shot.
 - `lib/voices.py` voices every line with Qwen3-TTS: the player (`ryan`, CustomVoice, per-line emotion),
   the narrator and Elias (a voice designed once, then cloned with the Base model so it stays the same),
-  the girl and the announcer (VoiceDesign). `lib/align.py` tightens pauses, speeds lines up per character and times every word.
-- `web/` draws each frame in code: pixel sets and characters at 270×480, lit by a small pixel light renderer
-  (dithered light bands, emissive screens and lamps, bloom), then upscaled to 1080×1920 with the UI on top.
+  the girl and the announcer (VoiceDesign). `lib/align.py` trims each line's silence, shortens long pauses, applies the per-character tempo and
+  times every word with wav2vec2 CTC forced alignment, so captions, camera moves and tags land on the spoken word.
+- `web2/` (default) draws each frame in code as a simple hand-drawn cartoon: wobbly ink outlines that boil at
+  8 fps, flat fills with soft shading, a lighting pass (multiply darkness, glows, light cones), paper texture and
+  vignette. `web/` is the original pixel-art renderer (`LT_WEB=web/index.html` to use it).
 - `lib/audio.mjs` generates the score (a 140 bpm grid whose sections swap on cuts: lofi, groove,
   tension, creep, hook, drop, rage, outro) and every sound effect.
 
