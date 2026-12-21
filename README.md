@@ -1,7 +1,7 @@
 # AI-VIDEO-EDITOR — UltraHigh 3D Motion Graphics, VFX/CGI, NLE & Programmatic Video Monorepo
 
 [![Engines](https://img.shields.io/badge/engines-Remotion%20%C2%B7%20HyperFrames%20%C2%B7%20REA-5eead4?style=flat-square)](#3-dual-engine-rendering-workflows)
-[![Skills](https://img.shields.io/badge/agent%20skills-61-a78bfa?style=flat-square)](skills)
+[![Skills](https://img.shields.io/badge/agent%20skills-74-a78bfa?style=flat-square)](skills)
 [![Registry](https://img.shields.io/badge/registry-210%20blocks%20%2B%20237%20components-fbbf24?style=flat-square)](registry)
 [![Render gallery](https://img.shields.io/badge/render%20gallery-13%20films-f472b6?style=flat-square)](docs/VIDEO-GALLERY.md)
 [![Forensics](https://img.shields.io/badge/forensics-4%20atlases%20%2B%20method-38bdf8?style=flat-square)](docs/forensics/README.md)
@@ -66,7 +66,7 @@ AI-VIDEO-EDITOR/
 │   ├── VIDEO-GALLERY.md              # Render gallery: 13 shipped films with specs + watch links
 │   ├── video-gallery.html            # Same gallery as a playable page (Drive preview embeds)
 │   └── forensics/                    # 2026 tool & model atlases (Argon · Higgsfield · HeyGen · Remotion)
-└── skills/                           # 61 Agent Skills (symlinked into .agents/skills/ & .claude/skills/)
+└── skills/                           # 74 Agent Skills (symlinked into .agents/skills/ & .claude/skills/)
 ```
 
 ---
@@ -96,13 +96,13 @@ compositions: `Singularity-Master` (1920×1080) and `Singularity-Vertical` (1080
 # 1. Load environment variables (caches in ~/.cache, single-worker producer for sandboxes)
 source ./hf-env.sh
 
-# 2. Run one-command health check (Node 22+, FFmpeg 7.1+, HyperFrames CLI, Remotion, 61 Skills, 447 Registry items)
+# 2. Run one-command health check (Node 22+, FFmpeg 7.1+, HyperFrames CLI, Remotion, 74 Skills, 447 Registry items)
 ./bin/ai-video doctor
 
 # 3. Verify TypeScript compilation, HyperFrames lint (0 errors/0 warnings), and Vector Ledger seam stamps
 ./bin/ai-video verify
 
-# 4. Browse all 61 Agent Skills, 10 Higgsfield DoP camera presets, and 14 Remotion compositions
+# 4. Browse all 74 Agent Skills, 10 Higgsfield DoP camera presets, and 14 Remotion compositions
 ./bin/ai-video skills
 ./bin/ai-video presets
 ./bin/ai-video compositions
@@ -153,7 +153,7 @@ See [`skills/rea-video-reverse-engineer/SKILL.md`](skills/rea-video-reverse-engi
 
 ---
 
-## 4. Complete 61-Skill Catalog (`skills/`, `.agents/skills/`, `.claude/skills/`)
+## 4. Complete 74-Skill Catalog (`skills/`, `.agents/skills/`, `.claude/skills/`)
 
 ### Tier 1 — UltraHigh Master Skills (Claude Opus 5.5 / GPT-6.1 Sol / Higgsfield DoP)
 | Skill | Purpose |
@@ -198,6 +198,25 @@ See [`skills/rea-video-reverse-engineer/SKILL.md`](skills/rea-video-reverse-engi
 `higgsfield-effects-mix`, `character-ik-lip-sync`, `cinema-studio-4-presets`, `changelog-video`, `gpt-js-animations`, `opus-js-animations`, `reverse-engineer-anything`, `youtube-opus-gpt-benchmarks`.
 
 ---
+
+### Tier 8 — Imported Community Skills (13 Skills, added 2026-12-21)
+| Skill | Purpose | Source |
+|---|---|---|
+| `earshot` | Code-made sound effects for videos, animations and UI | Leonxlnx/earshot |
+| `real-sound` | Realistic soundtracks for code-made videos from licensed recordings | Leonxlnx/earshot |
+| `lemo-opuscar` | Short films made in code in named styles (oil painting, ukiyo-e, satellite briefing...) | lemomo-ai/lemo-opuscar |
+| `reverse-any-video` | Rebuild any video file as an editable HyperFrames project | heygen-com/hyperframes |
+| `style-sampling` | New episode in a proven explainer style | heygen-com/hyperframes |
+| `remotion-elements` | Install reusable Remotion titles, backgrounds, charts, caption styles | remotion-dev/skills |
+| `impeccable` | Design critique and polish for HTML frames and UI | pbakaus/impeccable |
+| `ffmpeg` | Conversion, resizing, compression, audio extraction | OpenMontageInc/OpenMontage |
+| `video-edit` | Local trim, concat, resize, speed, overlay with ffmpeg | OpenMontageInc/OpenMontage |
+| `video-download` | Download video/audio/subtitles with yt-dlp | OpenMontageInc/OpenMontage |
+| `svg-character-animation` | Animate SVG character rigs with GSAP / Remotion / HyperFrames | OpenMontageInc/OpenMontage |
+| `canvas-procedural-animation` | p5.js/canvas particles, weather, squash/stretch, walk cycles | OpenMontageInc/OpenMontage |
+| `threejs-animation` | Three.js keyframe, skeletal and morph-target animation | OpenMontageInc/OpenMontage |
+
+Each imported skill folder has `SOURCE.md` and the upstream licence (`LICENSE.upstream`). The OpenMontage skills are AGPL-3.0.
 
 ## 5. Universal AI Connection Spec & Viral Metadata
 
