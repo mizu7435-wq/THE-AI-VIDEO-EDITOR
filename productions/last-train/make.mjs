@@ -70,7 +70,7 @@ let pw; try { pw = require('playwright'); } catch { pw = require(path.join(execF
 const browser = await pw.chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
 const page = await browser.newPage({ viewport: { width: 400, height: 700 } });
 page.on('pageerror', (e) => console.log('[page error]', e.message));
-await page.goto(pathToFileURL(path.join(HERE, process.env.LT_WEB || 'web2/index.html')).href);
+await page.goto(pathToFileURL(path.join(HERE, process.env.LT_WEB || 'web3/index.html')).href);
 await page.evaluate(async (tl) => { await document.fonts.load('900 40px MontBlack'); await document.fonts.load('40px Hand'); window.setup(tl); }, tl);
 let [from, to] = [0, D];
 if (args.preview) [from, to] = String(args.preview).split('-').map(Number);

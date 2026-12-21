@@ -26,9 +26,11 @@ node make.mjs episodes/ep01.mjs --out=out/ep01.mp4
   the narrator and Elias (a voice designed once, then cloned with the Base model so it stays the same),
   the girl and the announcer (VoiceDesign). `lib/align.py` trims each line's silence, shortens long pauses, applies the per-character tempo and
   times every word with wav2vec2 CTC forced alignment, so captions, camera moves and tags land on the spoken word.
-- `web2/` (default) draws each frame in code as a simple hand-drawn cartoon: wobbly ink outlines that boil at
+- `web3/` (default) is the smooth anime look: clean coloured line art, anime eyes and layered hair locks with
+  highlights, hard cel shadows, rim light, bloom, and idle breathing / head sway / soft blinks.
+- `web2/` draws each frame in code as a simple hand-drawn cartoon: wobbly ink outlines that boil at
   8 fps, flat fills with soft shading, a lighting pass (multiply darkness, glows, light cones), paper texture and
-  vignette. `web/` is the original pixel-art renderer (`LT_WEB=web/index.html` to use it).
+  vignette (`LT_WEB=web2/index.html`). `web/` is the original pixel-art renderer.
 - `lib/audio.mjs` generates the score (a 140 bpm grid whose sections swap on cuts: lofi, groove,
   tension, creep, hook, drop, rage, outro) and every sound effect.
 
