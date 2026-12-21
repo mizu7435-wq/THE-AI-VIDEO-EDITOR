@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ============================================================================
 #  bin/ai-video — Unified CLI for the AI-VIDEO-EDITOR Repository
-#  Engines: HyperFrames + Remotion + REA + Higgsfield DoP + 61 Agent Skills
+#  Engines: HyperFrames + Remotion + REA + Higgsfield DoP + 79 Agent Skills
 # ============================================================================
 set -euo pipefail
 
