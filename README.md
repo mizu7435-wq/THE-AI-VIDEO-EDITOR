@@ -1,7 +1,7 @@
 # AI-VIDEO-EDITOR — UltraHigh 3D Motion Graphics, VFX/CGI, NLE & Programmatic Video Monorepo
 
 [![Engines](https://img.shields.io/badge/engines-Remotion%20%C2%B7%20HyperFrames%20%C2%B7%20REA-5eead4?style=flat-square)](#3-dual-engine-rendering-workflows)
-[![Skills](https://img.shields.io/badge/agent%20skills-74-a78bfa?style=flat-square)](skills)
+[![Skills](https://img.shields.io/badge/agent%20skills-79-a78bfa?style=flat-square)](skills)
 [![Registry](https://img.shields.io/badge/registry-210%20blocks%20%2B%20237%20components-fbbf24?style=flat-square)](registry)
 [![Render gallery](https://img.shields.io/badge/render%20gallery-13%20films-f472b6?style=flat-square)](docs/VIDEO-GALLERY.md)
 [![Forensics](https://img.shields.io/badge/forensics-4%20atlases%20%2B%20method-38bdf8?style=flat-square)](docs/forensics/README.md)
@@ -66,7 +66,7 @@ AI-VIDEO-EDITOR/
 │   ├── VIDEO-GALLERY.md              # Render gallery: 13 shipped films with specs + watch links
 │   ├── video-gallery.html            # Same gallery as a playable page (Drive preview embeds)
 │   └── forensics/                    # 2026 tool & model atlases (Argon · Higgsfield · HeyGen · Remotion)
-└── skills/                           # 74 Agent Skills (symlinked into .agents/skills/ & .claude/skills/)
+└── skills/                           # 79 Agent Skills (symlinked into .agents/skills/ & .claude/skills/)
 ```
 
 ---
@@ -96,13 +96,13 @@ compositions: `Singularity-Master` (1920×1080) and `Singularity-Vertical` (1080
 # 1. Load environment variables (caches in ~/.cache, single-worker producer for sandboxes)
 source ./hf-env.sh
 
-# 2. Run one-command health check (Node 22+, FFmpeg 7.1+, HyperFrames CLI, Remotion, 74 Skills, 447 Registry items)
+# 2. Run one-command health check (Node 22+, FFmpeg 7.1+, HyperFrames CLI, Remotion, 79 Skills, 447 Registry items)
 ./bin/ai-video doctor
 
 # 3. Verify TypeScript compilation, HyperFrames lint (0 errors/0 warnings), and Vector Ledger seam stamps
 ./bin/ai-video verify
 
-# 4. Browse all 74 Agent Skills, 10 Higgsfield DoP camera presets, and 14 Remotion compositions
+# 4. Browse all 79 Agent Skills, 10 Higgsfield DoP camera presets, and 14 Remotion compositions
 ./bin/ai-video skills
 ./bin/ai-video presets
 ./bin/ai-video compositions
@@ -153,7 +153,7 @@ See [`skills/rea-video-reverse-engineer/SKILL.md`](skills/rea-video-reverse-engi
 
 ---
 
-## 4. Complete 74-Skill Catalog (`skills/`, `.agents/skills/`, `.claude/skills/`)
+## 4. Complete 79-Skill Catalog (`skills/`, `.agents/skills/`, `.claude/skills/`)
 
 ### Tier 1 — UltraHigh Master Skills (Claude Opus 5.5 / GPT-6.1 Sol / Higgsfield DoP)
 | Skill | Purpose |
@@ -199,7 +199,7 @@ See [`skills/rea-video-reverse-engineer/SKILL.md`](skills/rea-video-reverse-engi
 
 ---
 
-### Tier 8 — Imported Community Skills (13 Skills, added 2026-12-21)
+### Tier 8 — Imported Community Skills (18 Skills, added 2026-12-21)
 | Skill | Purpose | Source |
 |---|---|---|
 | `earshot` | Code-made sound effects for videos, animations and UI | Leonxlnx/earshot |
@@ -215,6 +215,11 @@ See [`skills/rea-video-reverse-engineer/SKILL.md`](skills/rea-video-reverse-engi
 | `svg-character-animation` | Animate SVG character rigs with GSAP / Remotion / HyperFrames | OpenMontageInc/OpenMontage |
 | `canvas-procedural-animation` | p5.js/canvas particles, weather, squash/stretch, walk cycles | OpenMontageInc/OpenMontage |
 | `threejs-animation` | Three.js keyframe, skeletal and morph-target animation | OpenMontageInc/OpenMontage |
+| `acestep` | Generate, edit and remix music with ACE-Step 1.5 (needs its API server running) | ace-step/ACE-Step-1.5 |
+| `acestep-songwriting` | Captions, lyrics, BPM/key and structure for ACE-Step songs | ace-step/ACE-Step-1.5 |
+| `acestep-lyrics-transcription` | Timestamped lyrics (LRC/SRT/JSON) from audio | ace-step/ACE-Step-1.5 |
+| `acestep-simplemv` | Remotion music video from audio + synced lyrics | ace-step/ACE-Step-1.5 |
+| `acestep-docs` | ACE-Step install, GPU setup and troubleshooting | ace-step/ACE-Step-1.5 |
 
 Each imported skill folder has `SOURCE.md` and the upstream licence (`LICENSE.upstream`). The OpenMontage skills are AGPL-3.0.
 
