@@ -52,12 +52,13 @@ const UI = {
 
   // ── captions: 1–3 words at a time, heavy font, the key word coloured per speaker
   captions(ctx, t) {
-    const l = TL.lines.find((x) => t >= x.start - 0.05 && t <= x.end + 0.25);
+    const LEAD = 0.14; // captions land a hair before the word: reads as in sync, never late
+    const l = TL.lines.find((x) => t >= x.start - LEAD - 0.02 && t <= x.end + 0.25);
     if (!l) return;
     if (!l._chunks) l._chunks = chunkWords(l.words);
-    const c = l._chunks.find((ch, i) => t >= ch.start - 0.04 && (i === l._chunks.length - 1 ? t <= l.end + 0.25 : t < l._chunks[i + 1].start - 0.04));
+    const c = l._chunks.find((ch, i) => t >= ch.start - LEAD && (i === l._chunks.length - 1 ? t <= l.end + 0.25 : t < l._chunks[i + 1].start - LEAD));
     if (!c) return;
-    const k = clamp((t - c.start + 0.04) / 0.12);
+    const k = clamp((t - c.start + LEAD) / 0.09);
     const sc = 0.82 + 0.18 * ease.back(k);
     const y = 1500;
     ctx.save();
@@ -97,7 +98,7 @@ const UI = {
     ctx.fillStyle = 'rgba(16,14,30,0.78)'; roundRect(ctx, x, y, 430, 86, 20); ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = '#ffd23c'; ctx.stroke();
     txt(ctx, 'WALLET', x + 28, y + 26, { font: `22px ${PX}`, fill: '#a8a8c0', align: 'left' });
     const flash = cash && t > cash.start + 0.2 && t < cash.start + 2 ? '#ffd23c' : '#ffffff';
-    txt(ctx, `${s} DH`, x + 28, y + 62, { font: `32px ${PX}`, fill: flash, align: 'left' });
+    txt(ctx, `$${s}`, x + 28, y + 62, { font: `32px ${PX}`, fill: flash, align: 'left' });
     txt(ctx, 'MISSION 001', OW - 54, y + 26, { font: `22px ${PX}`, fill: '#a8a8c0', align: 'right' });
     txt(ctx, 'QUALITY INSPECTION', OW - 54, y + 62, { font: `22px ${PX}`, fill: '#ffffff', align: 'right' });
   },
@@ -143,18 +144,17 @@ const UI = {
     const k = ease.back(clamp(bt / 0.35));
     txt(ctx, 'WHAT WOULD', OW / 2, 330, { font: `${Math.round(64 * k)}px ${PX}`, fill: '#ffffff', stroke: '#000', sw: 10 });
     txt(ctx, 'YOU DO?', OW / 2, 430, { font: `${Math.round(80 * k)}px ${PX}`, fill: '#ffd23c', stroke: '#000', sw: 10 });
-    txt(ctx, 'TOMORROW, SHE WILL ASK YOU FOR SOMETHING.', OW / 2, 540, { font: `24px ${PX}`, fill: '#c9e3ff' });
+    txt(ctx, 'THE NEXT STATION IS COMING UP.', OW / 2, 540, { font: `26px ${PX}`, fill: '#c9e3ff' });
     const opts = [
-      ['A', 'TAKE THE PAPER BAG', '#ffd23c'],
-      ['B', 'WALK HER TO CENTRAL', '#8fd8ff'],
-      ['C', 'IGNORE HER. GET PAID.', '#7cff9a'],
+      ['A', 'PRESS THE BUTTON', '#ff8a8a'],
+      ['B', "DON'T PRESS IT", '#8fd8ff'],
     ];
     for (const [i, [key, label, col]] of opts.entries()) {
       const at = 0.6 + i * 0.45;
       if (bt < at) continue;
       const kk = ease.out4(clamp((bt - at) / 0.3));
-      const y = 700 + i * 190, x = 90 + (1 - kk) * -700;
-      const sel = Math.floor(bt * 2.2) % 3 === i && bt > 2.4;
+      const y = 760 + i * 210, x = 90 + (1 - kk) * -700;
+      const sel = Math.floor(bt * 2.2) % 2 === i && bt > 2.4;
       ctx.fillStyle = sel ? '#2c2a44' : '#181628'; roundRect(ctx, x, y, OW - 180, 150, 30); ctx.fill(); ctx.lineWidth = 8; ctx.strokeStyle = col; ctx.stroke();
       ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x + 70, y + 75, 42, 0, Math.PI * 2); ctx.fill(); ctx.lineWidth = 6; ctx.strokeStyle = '#1d1830'; ctx.stroke();
       txt(ctx, key, x + 70, y + 79, { font: `52px ${PX}`, fill: '#0a0a12' });
@@ -163,7 +163,7 @@ const UI = {
     }
     if (bt > 2.2) {
       const blink = Math.floor(bt * 3) % 2;
-      txt(ctx, 'COMMENT A, B OR C', OW / 2, 1360 + 0, { font: `40px ${PX}`, fill: blink ? '#ffffff' : '#ffd23c', stroke: '#000', sw: 8 });
+      txt(ctx, 'COMMENT A OR B', OW / 2, 1360 + 0, { font: `40px ${PX}`, fill: blink ? '#ffffff' : '#ffd23c', stroke: '#000', sw: 8 });
       txt(ctx, 'THE MOST VOTED CHOICE HAPPENS IN MISSION 002', OW / 2, 1440, { font: `20px ${PX}`, fill: '#a8a8c0' });
     }
   },

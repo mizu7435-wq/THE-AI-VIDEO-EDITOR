@@ -42,17 +42,39 @@ function stateAt(t, beat) {
   const target = st.doors ? 1 : 0, from = d.prev ? 1 : 0;
   st._doors = d.v === undefined ? 0 : (from === target ? target : lerp(from, target, ease.io(clamp(d.since / ANIM.doors))));
   st._girlT = valAt('girl', t).since;
+  // train lights: 'off' is a blackout; after 'on' the tubes stay dead ~2.3 s, stutter, then catch
+  { const L = valAt('lights', t); st._dark = 0;
+    if (L.v === 'off') st._dark = 1;
+    else if (L.v === 'on' && L.since < 2.8) st._dark = L.since < 2.3 ? 1 : (noise1(t * 30, 4) > 0 ? 1 : 0); }
   st._contractT = valAt('contract', t).since;
   st._envelopeT = valAt('envelope', t).since;
-  st._talk = {};
+  st._talk = {}; st._vis = {};
   for (const l of TL.lines) {
     if (t < l.start || t > l.end) continue;
     let a = 0;
-    if (l.amp) { const i = Math.floor((t - l.start) * 30); a = l.amp[Math.min(l.amp.length - 1, Math.max(0, i))] || 0; }
+    // mouths lead the sound by one frame (reads as in sync); smoothed between frames
+    if (l.amp) { const f = (t - l.start) * 30 + 1, i = Math.floor(f), k = f - i, g = (j) => l.amp[Math.min(l.amp.length - 1, Math.max(0, j))] || 0; a = lerp(g(i), g(i + 1), k); }
     else a = 0.5 + 0.5 * Math.sin(t * 22);
     st._talk[l.who] = a;
+    st._vis[l.who] = viseme(l, t + 0.03, a);
   }
   return st;
+}
+
+// mouth shape from the word being spoken: the letter under the playhead, spread evenly over the word
+// A (open: a, ah), O (round: o, u, w), E (wide: e, i, y), M (closed: m, b, p), F (teeth: f, v), rest = small open
+function viseme(l, t, amp) {
+  if (amp < 0.08) return 'M';
+  const w = l.words.find((x) => t >= x.start && t < x.end + 0.04);
+  if (!w) return amp > 0.3 ? 'A' : 'M';
+  const s = w.text.toLowerCase().replace(/[^a-z]/g, '') || 'a';
+  const ch = s[Math.min(s.length - 1, Math.floor(clamp((t - w.start) / Math.max(0.05, w.end - w.start)) * s.length))];
+  if ('mbp'.includes(ch)) return 'M';
+  if ('fv'.includes(ch)) return 'F';
+  if ('ouw'.includes(ch)) return 'O';
+  if ('eiy'.includes(ch)) return 'E';
+  if ('a'.includes(ch)) return 'A';
+  return amp > 0.45 ? 'A' : 'E';
 }
 
 function camAt(t, beat) {
@@ -60,7 +82,7 @@ function camAt(t, beat) {
   for (const c of TL.cams) {
     if (c.t < beat.start - 1e-6 || c.t >= beat.end) continue;
     if (c.t > t) break;
-    const d = c.punch ? 0.45 : 1.1; // gentler moves than v1, easier to follow
+    const d = c.punch ? 0.35 : 0.8; // the move lands as the line starts
     const k = clamp((t - c.t) / d);
     const e = c.punch ? ease.out4(k) : ease.io(k);
     x = lerp(x, c.to[0], e); y = lerp(y, c.to[1], e); z = lerp(z, c.to[2], e);
@@ -83,7 +105,7 @@ function render(setName, st, t, cam) {
   octx.setTransform(k, 0, 0, k, -sx * k, -sy * k);
   D.begin(octx, t);
   const Sx = SETS[setName];
-  Sx.draw(st, t);
+  D.bg = true; Sx.draw(st, t); D.bg = false;
   octx.save(); Sx.light(st, t); octx.restore();
   // painted-background atmosphere: cooler and darker toward the floor, a touch of warm haze up top
   if (!ATMO) { const [a, ax] = mk(4, 64); const g = ax.createLinearGradient(0, 0, 0, 64); g.addColorStop(0, 'rgba(255,240,230,0)'); g.addColorStop(0.55, 'rgba(120,110,170,0)'); g.addColorStop(1, 'rgba(40,30,80,0.55)'); ax.fillStyle = g; ax.fillRect(0, 0, 4, 64); ATMO = a; }

@@ -24,7 +24,7 @@ function rgba(c, a) { const [r, g, b] = hex(c); return `rgba(${r},${g},${b},${a}
 
 // The drawing context for one frame.
 const D = {
-  ctx: null, t: 0, boil: 0, id: 0, wob: 0,
+  ctx: null, t: 0, boil: 0, id: 0, wob: 0, bg: false,
   begin(ctx, t) { this.ctx = ctx; this.t = t; this.boil = 0; this.id = 0; },
   j(i, amt) { const a = 0; if (!a) return [0, 0]; const s = this.id * 7919 + i * 104729 + this.boil * 15485863; return [hash(s) * a, hash(s + 1) * a]; },
   path(pts, closed = true, smooth = true, amt, keep = false) {
@@ -45,9 +45,20 @@ const D = {
   // filled shape with ink outline
   shape(pts, fill, o = {}) {
     const c = this.ctx;
-    this.path(pts, true, o.smooth !== false, o.wob);
-    if (fill) { c.fillStyle = fill; c.fill(); }
-    if (o.line !== false) { c.lineWidth = (o.lw ?? 1.15) * 0.8; c.strokeStyle = o.ink || (fill && fill[0] === '#' ? mix(fill, '#140a1e', 0.72) : INK); c.lineJoin = 'round'; c.lineCap = 'round'; c.stroke(); }
+    if (o.native) { c.beginPath(); o.native(c); } else this.path(pts, true, o.smooth !== false, o.wob);
+    if (fill) {
+      if (this.bg && fill[0] === '#' && fill.length === 7) {
+        // painted background: every surface gets a soft top-light gradient instead of a flat fill
+        let y0 = 1e9, y1 = -1e9; for (const p of pts) { if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; }
+        const g = c.createLinearGradient(0, y0, 0, Math.max(y1, y0 + 1));
+        g.addColorStop(0, mix(fill, '#ffffff', 0.16)); g.addColorStop(0.45, fill); g.addColorStop(1, mix(fill, '#0a0618', 0.3));
+        c.fillStyle = g;
+      } else c.fillStyle = fill;
+      c.fill();
+    }
+    if (o.line !== false && this.bg) { // backgrounds carry no ink line, only a faint darker edge
+      c.lineWidth = 0.5; c.strokeStyle = fill && fill[0] === '#' && fill.length === 7 ? rgba(mix(fill, '#0a0618', 0.5), 0.5) : 'rgba(10,6,24,0.3)'; c.stroke();
+    } else if (o.line !== false) { c.lineWidth = (o.lw ?? 1.15) * 0.8; c.strokeStyle = o.ink || (fill && fill[0] === '#' ? mix(fill, '#140a1e', 0.72) : INK); c.lineJoin = 'round'; c.lineCap = 'round'; c.stroke(); }
   },
   // hard cel shadow: the part of the shape not covered by itself shifted toward the light
   cel(pts, col, dx = 3, dy = -3, a = 1, mode = 'source-over') {
@@ -63,7 +74,8 @@ const D = {
   shadow(pts, col = '#2a2048', a = 0.28, o = {}) { const c = this.ctx; c.save(); c.globalAlpha = a; this.path(pts, true, o.smooth !== false, o.wob); c.fillStyle = col; c.fill(); c.restore(); },
   light(pts, col = '#ffffff', a = 0.3, o = {}) { const c = this.ctx; c.save(); c.globalAlpha = a; this.path(pts, true, o.smooth !== false, o.wob); c.fillStyle = col; c.fill(); c.restore(); },
   ink(pts, lw = 1.0, col = INK, smooth = true, amt) { const c = this.ctx; this.path(pts, false, smooth, amt); c.lineWidth = lw; c.strokeStyle = col; c.lineJoin = 'round'; c.lineCap = 'round'; c.stroke(); },
-  rect(x, y, w, h, fill, o = {}) { const r = o.r ?? 1.5; this.shape(rr(x, y, w, h, r), fill, { ...o, smooth: o.smooth ?? (r > 0) }); },
+  // true rounded rectangle (spline-smoothing a small box overshoots into bow-ties)
+  rect(x, y, w, h, fill, o = {}) { const r = Math.max(0, Math.min(o.r ?? 1.5, w / 2, h / 2)); this.shape([[x, y], [x + w, y + h]], fill, { ...o, native: (c) => { if (r > 0) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h); } }); },
   ell(cx, cy, rx, ry, fill, o = {}) { this.shape(ellP(cx, cy, rx, ry, o.n || 12), fill, o); },
   // flat rect, no outline, no wobble (backgrounds)
   box(x, y, w, h, fill) { const c = this.ctx; c.fillStyle = fill; c.fillRect(x, y, w, h); },

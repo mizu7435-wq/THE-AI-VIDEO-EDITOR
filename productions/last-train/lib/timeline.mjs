@@ -20,8 +20,9 @@ export function lineJobs(ep, cacheDir) {
       const v = ep.voices[ln.who];
       const key = JSON.stringify([ln.who, ln.say, ln.emo || '', v]);
       const h = crypto.createHash('sha1').update(key).digest('hex').slice(0, 14);
+      const tempo = ln.tempo || TEMPO[ln.who] || 1;
       out.push({ bi, li, who: ln.who, text: ln.say, instruct: ln.emo || '', wav: path.join(cacheDir, `${ln.who}-${h}.wav`), words: path.join(cacheDir, `${ln.who}-${h}.json`),
-        tempo: TEMPO[ln.who] || 1, proc: path.join(cacheDir, 'proc2', `${ln.who}-${h}-${TEMPO[ln.who] || 1}.wav`), pwords: path.join(cacheDir, 'proc2', `${ln.who}-${h}-${TEMPO[ln.who] || 1}.json`) });
+        tempo, proc: path.join(cacheDir, 'proc2', `${ln.who}-${h}-${tempo}.wav`), pwords: path.join(cacheDir, 'proc2', `${ln.who}-${h}-${tempo}.json`) });
     }
   }
   return out;
@@ -82,15 +83,15 @@ export function build(ep, jobs, { scratch = false } = {}) {
       if (meta.words && meta.words[0] && meta.words[0].start > 0.05) meta.words[0].start = 0.03;
       const L = { beat: bi, who: ln.who, text: ln.say, caption: censor(ln.say), start: lt, end: lt + meta.duration,
         words: meta.words.map((w) => ({ text: censor(w.text), start: lt + w.start, end: lt + w.end })),
-        wav: scratch || !fs.existsSync(j.proc) ? null : j.proc, shake: ln.shake || 0 };
+        wav: scratch || !fs.existsSync(j.proc) ? null : j.proc, shake: ln.shake || 0, fx: ln.fx || '' };
       const w0 = L.words[0] ? L.words[0].start : lt;
-      if (ln.look) cams.push({ t: Math.max(lt, w0 - 0.08), to: ln.look, punch: !!ln.punch });
+      if (ln.look) cams.push({ t: Math.max(start, w0 - (ln.punch ? 0.12 : 0.4)), to: ln.look, punch: !!ln.punch });
       if (ln.state) L.state = ln.state;
       if (ln.label) {
         const lab = Array.isArray(ln.label) ? ln.label : [ln.label];
         for (const lb of lab) {
-          let at = w0 + 0.1;
-          if (lb.word) { const w = L.words.find((x) => x.text.toLowerCase().includes(lb.word.toLowerCase())); if (w) at = w.start; }
+          let at = w0 - 0.05;
+          if (lb.word) { const w = L.words.find((x) => x.text.toLowerCase().includes(lb.word.toLowerCase())); if (w) at = w.start - 0.1; }
           labels.push({ beat: bi, t: at, text: lb.t, at: lb.at, dur: Math.max(2.8, Math.min(4.2, L.end - at + 1.0)) });
         }
       }
@@ -107,7 +108,7 @@ export function build(ep, jobs, { scratch = false } = {}) {
   }
   // State changes carried by lines become timed events.
   const events = lines.filter((l) => l.state).map((l) => ({ beat: l.beat, t: l.start, state: l.state }));
-  return { title: ep.title, duration: t, beats, lines: lines.map(({ wav, ...l }) => l), wavs: lines.map((l) => ({ wav: l.wav, start: l.start, who: l.who, end: l.end })), sfx, labels, cams, events };
+  return { title: ep.title, duration: t, beats, lines: lines.map(({ wav, ...l }) => l), wavs: lines.map((l) => ({ wav: l.wav, start: l.start, who: l.who, end: l.end, fx: l.fx })), sfx, labels, cams, events };
 }
 
 export function probe(file) {

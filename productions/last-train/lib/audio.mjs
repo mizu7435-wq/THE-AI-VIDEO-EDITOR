@@ -1,7 +1,5 @@
 // Generated score + sound effects for The Last Train (no samples, no licensing questions).
-// Score: one 140 bpm grid (half-time 70 feel) so sections can swap on any cut and stay in time.
-// Sections (from each beat's `music`): silent, lofi, groove, tension, creep, hook, drop, rage, outro.
-// Every section change gets a transition (tape stop into silence, riser into drops, filter sweep otherwise).
+// Score: one 120 bpm grid so sections swap on any cut and stay in time; each section is a mood (see makeScore).
 import fs from 'node:fs';
 
 export const SR = 44100;
@@ -55,64 +53,116 @@ const ROOT = [33, 29, 36, 31];
 const BOX = [76, 74, 72, 71, 72, 69, 67, 69, 72, 71, 69, 64]; // music-box lullaby, A minor
 const LEAD = [69, 72, 76, 74, 72, 69, 67, 69];
 
-export function makeScore({ duration, beats, out }) {
+// whispered phrases for the creepy sections (lib/whispers.py); 16-bit mono wav → Float32 at SR, resampled by `rate`
+function readWav(file, rate = 1) {
+  const b = fs.readFileSync(file);
+  let o = 12; while (o < b.length - 8 && b.toString('ascii', o, o + 4) !== 'data') o += 8 + b.readUInt32LE(o + 4);
+  const sr = b.readUInt32LE(24), ch = b.readUInt16LE(22), n = Math.floor((b.length - o - 8) / (2 * ch));
+  const src = new Float32Array(n); for (let i = 0; i < n; i++) src[i] = b.readInt16LE(o + 8 + i * 2 * ch) / 32768;
+  const step = (sr / SR) * rate, m = Math.floor(n / step), y = new Float32Array(m);
+  for (let i = 0; i < m; i++) { const x = i * step, j = Math.floor(x), f = x - j; y[i] = (src[j] || 0) * (1 - f) + (src[j + 1] || 0) * f; }
+  return y;
+}
+function whisperBank(dir) {
+  const out = [];
+  if (!dir || !fs.existsSync(dir)) return out;
+  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.wav')).sort()) {
+    for (const [rate, rev] of [[0.82, false], [0.7, true], [1.0, true]]) {
+      const w = readWav(`${dir}/${f}`, rate); if (rev) w.reverse();
+      out.push(verb(bp(w, 250, 6000), 0.6, 1.8));
+    }
+  }
+  return out;
+}
+// a slow detuned string-like drone (two saws through a moving low-pass)
+function drone(notes, len, g = 0.05, cut = 500, seed = 1) {
+  const b = buf(len), r = rng(seed);
+  for (const n of notes) { const f = midi(n); for (const d of [-0.006, 0, 0.007]) { let ph = r(); for (let i = 0; i < b.length; i++) { ph += f * (1 + d) / SR; b[i] += ((ph % 1) * 2 - 1) * g / 3; } } }
+  const y = lp(b, (t) => cut * (0.7 + 0.3 * Math.sin(TAU * 0.13 * t + seed)));
+  const a = Math.min(1.5, len / 3); for (let i = 0; i < y.length; i++) { const t = i / SR; y[i] *= Math.min(1, t / a) * Math.min(1, (len - t) / a); }
+  return y;
+}
+function marimba(note, g = 0.12) { const b = buf(0.5), f = midi(note); for (let i = 0; i < b.length; i++) { const t = i / SR; b[i] = (Math.sin(TAU * f * t) + 0.3 * Math.sin(TAU * f * 4 * t) * Math.exp(-t * 30)) * Math.exp(-t * 9) * Math.min(1, t * 1500) * g; } return b; }
+function shaker(g = 0.05, seed = 1) { const n = bp(noise(0.09, seed), 4000, 11000); return env(n, 0.012, 0.07, 2).map((v) => v * g); }
+
+// The score follows the feeling of each shot (each beat's `music`):
+//   lofi     broke at 1 a.m.: muffled rhodes, soft kick, vinyl crackle
+//   groove   the interview / the job: light, playful and curious — marimba, snaps, shaker, round bass
+//   drop     money, excitement: bright four-on-the-floor with sparkle arps and pops
+//   tension  something is off: low drone, a ticking clock, a slow heartbeat
+//   creep    the ghost: dark drone, a music-box lullaby out of tune, whispers drifting behind you
+//   hook     the cold open: pounding heartbeat, dissonant strings, metallic hits
+//   outro    the choice: music box over a cold drone
+export function makeScore({ duration, beats, out, whispers }) {
   const N = Math.ceil(duration * SR);
   const bus = new Bus(N);
-  const BPM = 140, s16 = 60 / BPM / 4, bar = s16 * 16;
+  const BPM = 120, s16 = 60 / BPM / 4, bar = s16 * 16;
   const secAt = (t) => { let m = 'silent'; for (const b of beats) if (t >= b.start - 1e-4) m = b.music; return m; };
-  const isOn = (t, set) => set.includes(secAt(t));
   const r = rng(42);
+  const W = whisperBank(whispers);
   const nBars = Math.ceil(duration / bar) + 1;
+  const MAR = [69, 72, 76, 72, 74, 72, 69, 67, 69, 72, 77, 76, 74, 72, 71, 72];
   for (let B = 0; B < nBars; B++) {
     const t0 = B * bar, ci = B % 4;
     for (let k = 0; k < 16; k++) {
       const t = t0 + k * s16;
       if (t >= duration) break;
       const m = secAt(t);
-      const sw = k % 2 ? s16 * 0.12 : 0; // swing
-      // drums
-      if (['lofi', 'groove', 'drop', 'outro'].includes(m)) {
-        const kp = m === 'lofi' ? [0, 10] : [0, 7, 10];
-        if (kp.includes(k)) bus.add(t, kick(m === 'lofi' ? 0.55 : 0.75), 1);
-        if (k === 8) bus.add(t, m === 'lofi' ? snare(0.32) : clap(0.42), 1);
-        if (k % 2 === 0 || (m !== 'lofi' && r() < 0.25)) bus.add(t + sw, hat(m === 'lofi' ? 0.09 : 0.13, 0.04, k), 1, k % 4 ? 0.3 : -0.3);
-        if (m !== 'lofi' && k === 14 && B % 2) for (let j = 0; j < 4; j++) bus.add(t + j * s16 / 2, hat(0.1, 0.03, j + 9), 1, 0.4); // roll
+      const sw = k % 2 ? s16 * 0.14 : 0;
+      if (m === 'lofi') {
+        if ([0, 10].includes(k)) bus.add(t, kick(0.45), 1);
+        if (k === 8) bus.add(t, snare(0.22), 1);
+        if (k % 2 === 0) bus.add(t + sw, hat(0.06, 0.04, k), 1, k % 4 ? 0.3 : -0.3);
       }
-      if (['hook', 'rage'].includes(m)) {
-        if ([0, 3, 6, 10, 12].includes(k)) bus.add(t, kick(0.85, 180, 50, 0.25), 1);
-        if (k === 8) { bus.add(t, clap(0.5), 1); bus.add(t, snare(0.35), 1); }
-        bus.add(t, hat(0.11, 0.03, k + B), 1, (k % 2) * 0.6 - 0.3);
-        if (k % 4 === 3) for (let j = 0; j < 3; j++) bus.add(t + j * s16 / 3, hat(0.08, 0.02, j), 1);
+      if (m === 'groove') { // playful: plucky marimba line, finger snaps, shaker, round bass
+        if ([0, 3, 6, 8, 11, 14].includes(k)) bus.add(t + sw, marimba(MAR[(k + B * 3) % 16] + (ci === 1 ? -4 : ci === 2 ? -9 : 0), 0.11), 1, k % 2 ? 0.3 : -0.3);
+        if (k === 4 || k === 12) bus.add(t, clap(0.18), 1, 0.15);
+        if (k % 2 === 0) bus.add(t + sw, shaker(0.045, k + B), 1, -0.4);
+        if (k === 0 || k === 8 || k === 10) bus.add(t, e808(ROOT[ci] + 12, s16 * (k === 10 ? 2 : 5), 1.0), 0.22);
+        if (k === 0) bus.add(t, kick(0.4, 120, 50, 0.2), 1);
       }
-      if (m === 'tension' && k % 4 === 0) bus.add(t, hat(0.07, 0.02, k), 1, 0.5); // clock tick
-      // 808 / bass
-      if (k === 0 && ['groove', 'drop', 'hook', 'rage', 'outro'].includes(m)) bus.add(t, e808(ROOT[ci] + 12, bar * 0.9, m === 'hook' || m === 'rage' ? 3 : 1.6), m === 'groove' ? 0.33 : 0.42);
-      if (k === 10 && ['groove', 'drop'].includes(m)) bus.add(t, e808(ROOT[ci] + 12 + (B % 2 ? 3 : 0), s16 * 5, 1.6), 0.28);
-      if (m === 'tension' && k % 8 === 0) bus.add(t, e808(ROOT[0] + 12, s16 * 6, 1.2), 0.26);
-      // melody
-      if (['groove', 'drop'].includes(m) && k % 2 === 0) bus.add(t, pluck(LEAD[(B * 8 + k / 2) % 8] + (ci === 1 ? -4 : 0), 0.3, 0.06), 1, 0.25);
-      if (['creep', 'outro'].includes(m) && k % 4 === 0) { const n = BOX[(B * 4 + k / 4) % BOX.length]; bus.add(t, verb(bell(n + 12, 2.4, 0.09), 0.45), 1, (B + k) % 2 ? 0.35 : -0.35); }
-      if (['hook', 'rage'].includes(m) && k % 4 === 2) bus.add(t, pluck(LEAD[(k / 2 + B) % 8] - 12, 0.18, 0.1), 1);
+      if (m === 'drop') { // exciting: pops and sparkles
+        if (k % 4 === 0) bus.add(t, kick(0.8), 1);
+        if (k === 4 || k === 12) bus.add(t, clap(0.4), 1);
+        bus.add(t + sw, hat(0.1, 0.03, k), 1, (k % 2) * 0.6 - 0.3);
+        if (k % 2 === 0) bus.add(t, bell(LEAD[(k / 2 + B) % 8] + 12, 0.4, 0.06), 1, k % 4 ? 0.5 : -0.5);
+        if (k === 0) bus.add(t, e808(ROOT[ci] + 12, bar * 0.9, 1.6), 0.35);
+      }
+      if (m === 'tension') {
+        if (k % 4 === 0) bus.add(t, hat(0.06, 0.02, k), 1, 0.5);           // clock
+        if (k === 0 || k === 3) bus.add(t, kick(k ? 0.35 : 0.5, 60, 35, 0.2), 1); // heartbeat
+      }
+      if (m === 'hook') {
+        if (k % 8 === 0 || k % 8 === 3) bus.add(t, kick(k % 8 ? 0.6 : 0.9, 70, 32, 0.3), 1); // racing heartbeat
+        if (k === 8 && B % 2) bus.add(t, verb(tanh(kick(0.9, 200, 60, 0.4), 3), 0.5, 1.2), 0.5); // metal hit
+      }
+      if (['creep', 'outro'].includes(m) && k % 4 === 0) { const n = BOX[(B * 4 + k / 4) % BOX.length]; bus.add(t, verb(bell(n + 12 + (r() < 0.15 ? 1 : 0), 2.4, 0.07), 0.55), 1, (B + k) % 2 ? 0.4 : -0.4); }
     }
-    // chords per bar
     const m0 = secAt(t0 + 0.01);
-    if (['lofi', 'groove', 'drop', 'outro'].includes(m0)) bus.add(t0, rhodes(CH[ci], bar, m0 === 'lofi' ? 0.06 : 0.045), 1, 0.1);
-    if (['tension', 'creep', 'hook', 'rage', 'drop'].includes(m0)) bus.add(t0, pad(m0 === 'creep' ? [45, 46, 52] : m0 === 'tension' ? [45, 51, 52] : CH[ci].map((n) => n - 12), bar, m0 === 'creep' ? 0.05 : 0.04, m0 === 'hook' || m0 === 'rage' ? 0.8 : 0.2), 1);
+    if (m0 === 'lofi') bus.add(t0, rhodes(CH[ci], bar, 0.055), 1, 0.1);
+    if (m0 === 'groove') bus.add(t0, rhodes(CH[ci], bar, 0.03), 1, 0.1);
+    if (m0 === 'drop') bus.add(t0, pad(CH[ci], bar, 0.04, 0.8), 1);
+    if (m0 === 'tension') bus.add(t0, drone([33, 40, 46], bar + 0.5, 0.06, 420, B), 1);
+    if (m0 === 'creep' || m0 === 'outro') bus.add(t0, drone([33, 34, 45, 58], bar + 0.5, 0.055, 650, B), 1);
+    if (m0 === 'hook') bus.add(t0, drone([45, 46, 52, 57, 58], bar + 0.5, 0.07, 1400, B), 1);
+    // whispers drift in and out behind you
+    if (m0 === 'creep' && W.length && r() < 0.8) {
+      for (let j = 0; j < 2; j++) { const w = W[Math.floor(r() * W.length)]; bus.add(t0 + r() * bar * 0.7, w, 0.5 + r() * 0.35, r() * 1.6 - 0.8); }
+    }
+    if (m0 === 'hook' && W.length) bus.add(t0 + 0.3, W[(B * 5) % W.length], 0.45, B % 2 ? 0.7 : -0.7);
   }
-  // Mute everything outside its own section (layers started before a cut don't ring into the next section),
-  // with 40 ms fades, and give 'lofi' its muffled low-pass.
+  // mute everything outside its own section, with 60 ms fades
   const g = new Float32Array(N);
-  { let cur = 0; const a = 1 - Math.exp(-1 / (0.04 * SR)); for (let i = 0; i < N; i++) { const m = secAt(i / SR); const tgt = m === 'silent' ? 0 : 1; cur += a * (tgt - cur); g[i] = cur; } }
+  { let cur = 0; const a = 1 - Math.exp(-1 / (0.06 * SR)); for (let i = 0; i < N; i++) { const m = secAt(i / SR); const tgt = m === 'silent' ? 0 : 1; cur += a * (tgt - cur); g[i] = cur; } }
   for (let i = 0; i < N; i++) { bus.L[i] *= g[i]; bus.R[i] *= g[i]; }
-  // vinyl crackle + room tone
   const rr = rng(7);
-  for (let i = 0; i < N; i++) { const m = secAt(i / SR); if ((m === 'lofi' || m === 'outro') && rr() < 0.0006) { const v = (rr() * 2 - 1) * 0.25; bus.L[i] += v; bus.R[i] += v; } }
-  // transitions at every music change
+  for (let i = 0; i < N; i++) { const m = secAt(i / SR); if (m === 'lofi' && rr() < 0.0006) { const v = (rr() * 2 - 1) * 0.25; bus.L[i] += v; bus.R[i] += v; } }
+  // mood changes: a riser and a hit into excitement, a low boom when things turn scary
   for (let i = 1; i < beats.length; i++) {
     const a = beats[i - 1].music, b = beats[i].music, t = beats[i].start;
     if (a === b) continue;
-    if (['drop', 'hook', 'rage'].includes(b)) { bus.add(t - 1.2, riser(1.2), 0.25); bus.add(t, impact(), 0.5); }
-    else if (b === 'silent' || b === 'creep') bus.add(t - 0.05, tapeStop(), 0.0); // the cut itself is the stop
+    if (b === 'drop') { bus.add(t - 1.2, riser(1.2), 0.25); bus.add(t, impact(), 0.5); }
+    if ((b === 'creep' || b === 'tension') && !['creep', 'tension', 'hook'].includes(a)) bus.add(t, impact(), 0.35);
   }
   return writeWav(out, bus.L, bus.R);
 }
@@ -157,6 +207,12 @@ const FX = {
   cough: () => { const b = buf(0.9); for (const d of [0, 0.32]) { const n = bp(noise(0.2, d * 100 + 3), 500, 2500); for (let i = 0; i < n.length; i++) { const t = i / SR; const j = i + Math.floor(d * SR); b[j] += n[i] * Math.exp(-t * 14) * 0.25 * (1 + Math.sin(TAU * 240 * t)); } } return verb(b, 0.3); },
   heartbeat: () => { const b = buf(3.2); for (let k = 0; k < 3; k++) for (const [d, g] of [[0, 1], [0.24, 0.7]]) { const x = kick(g * 0.9, 60, 35, 0.18); const o = Math.floor((k * 1.0 + d) * SR); for (let i = 0; i < x.length; i++) if (o + i < b.length) b[o + i] += x[i]; } return b; },
   buzz: () => { const b = buf(0.5); for (let i = 0; i < b.length; i++) { const t = i / SR; b[i] = Math.sign(Math.sin(TAU * 140 * t)) * 0.08 * Math.min(1, t * 50) * Math.min(1, (0.5 - t) * 50); } return lp(b, 600); },
+  // the train's power dying: a falling electric whine and a heavy clunk
+  powerdown: () => { const len = 1.6, b = buf(len); let ph = 0; for (let i = 0; i < b.length; i++) { const t = i / SR; const f = 420 * Math.exp(-t * 2.2) + 40; ph += f / SR; b[i] = (Math.sin(TAU * ph) * 0.5 + Math.sin(TAU * ph * 2.01) * 0.25) * Math.exp(-t * 1.6) * 0.3; } const k = kick(1.0, 90, 40, 0.5); for (let i = 0; i < k.length; i++) b[i] += k[i] * 0.8; return verb(b, 0.35, 1.4); },
+  // a horror sting: dissonant high cluster swelling in fast, with a low thud
+  sting: () => { const len = 2.2, b = buf(len); for (const f of [1244, 1318, 1396, 1975]) { let ph = 0; for (let i = 0; i < b.length; i++) { const t = i / SR; ph += (f * (1 + 0.004 * Math.sin(TAU * 6 * t))) / SR; b[i] += Math.sin(TAU * ph) * 0.06 * Math.min(1, t * 6) * Math.exp(-t * 1.4); } } const k = kick(0.8, 60, 30, 0.8); for (let i = 0; i < k.length; i++) b[i] += k[i]; return verb(b, 0.5, 2.0); },
+  pop: () => { const b = buf(0.25); let ph = 0; for (let i = 0; i < b.length; i++) { const t = i / SR; const f = 600 + 900 * Math.exp(-t * 40); ph += f / SR; b[i] = Math.sin(TAU * ph) * Math.exp(-t * 22) * 0.4; } return b; },
+  thrum: () => { const b = kick(0.7, 80, 38, 0.6); const n = lp(noise(0.6, 12), 220); for (let i = 0; i < b.length; i++) b[i] += (n[i] || 0) * Math.exp(-i / SR * 6) * 0.6; return verb(b, 0.4); },
   pat: () => { const b = buf(0.6); for (const d of [0, 0.22]) { const x = lp(noise(0.08, d * 10 + 2), 800); for (let i = 0; i < x.length; i++) b[i + Math.floor(d * SR)] += x[i] * Math.exp(-i / SR * 50) * 0.6; } return b; },
 };
 

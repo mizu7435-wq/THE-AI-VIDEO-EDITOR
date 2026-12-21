@@ -11,6 +11,7 @@ const K = {
 
 // ───────── anime close-ups (face centred at x=135, eyes at y≈250) ─────────
 // Rim light per shot, set by the close-up set before drawing.
+let VIS = 'M'; // current mouth shape (viseme) of the speaking character
 let RIM = { col: '#9fc4ff', dx: -2.5, dy: 0, a: 0.8 };
 const HEAD = [[86, 194], [184, 194], [189, 236], [185, 262], [172, 288], [150, 309], [135, 316], [120, 309], [98, 288], [85, 262], [81, 236]];
 
@@ -57,36 +58,38 @@ function animeHair(cap, locks, col, shade, line, ring) {
 function cface(o) {
   const cx = 135, c = D.ctx;
   D.ell(83, 250, 7, 13, o.skin, { n: 16 }); D.ell(187, 250, 7, 13, o.skin, { n: 16 });
-  D.shape(HEAD, o.skin, { lw: 1.3 });
-  D.cel(HEAD, o.skinS, -9, -5, 0.85);                    // hard shadow on the far side and under the jaw
-  D.rim(HEAD, RIM.col, RIM.dx, RIM.dy, RIM.a);
+  const HD = o.head || HEAD, dy = (o.eyeY || 252) - 252, es = o.eyeS || 1;
+  D.shape(HD, o.skin, { lw: 1.3 });
+  D.cel(HD, o.skinS, -9, -5, 0.85);                    // hard shadow on the far side and under the jaw
+  D.rim(HD, RIM.col, RIM.dx, RIM.dy, RIM.a);
   // cast shadow of the fringe across the forehead
-  if (o.fringe) { c.save(); D.path(HEAD, true, true); c.clip(); D.fill(o.fringe, o.skinS, {}); c.restore(); }
+  if (o.fringe) { c.save(); D.path(HD, true, true); c.clip(); D.fill(o.fringe, o.skinS, {}); c.restore(); }
   if (o.blush) { D.light(ellP(106, 279, 11, 4.5, 16), '#ff7f8a', 0.3); D.light(ellP(164, 279, 11, 4.5, 16), '#ff7f8a', 0.3); }
   const eye = (ex, side) => {
-    const ey = 252, s = o.eyes, lc = o.lineCol || '#2a1626';
+    const ey = 252 + dy, s = o.eyes, lc = o.lineCol || '#2a1626';
     if (s === 'smile' || s === 'closed') {
       const up = s === 'smile' ? -7 : 2;
       c.beginPath(); c.moveTo(ex - 15, ey + 1); c.quadraticCurveTo(ex, ey + 1 + up * 2, ex + 15, ey + 1); c.lineWidth = 2.6; c.strokeStyle = lc; c.lineCap = 'round'; c.stroke();
       if (o.lashes) D.ink([[ex + side * 14, ey + 1], [ex + side * 19, ey - 3]], 1.8, lc);
       return;
     }
-    const h = { wide: 14, narrow: 6.5, half: 8, sad: 10 }[s] || 11.5, w = 16;
+    const h = ({ wide: 14, narrow: 6.5, half: 8, sad: 10 }[s] || 11.5) * es, w = 16 * es;
     // almond: flatter top on the inner side, a lift to the outer corner
     const top = (k) => { c.moveTo(ex - side * w, ey + 2); c.bezierCurveTo(ex - side * w * 0.6, ey - h * (s === 'sad' ? 0.7 : 1.05), ex + side * w * 0.5, ey - h * 1.12, ex + side * (w + 1), ey - 1); };
     const bot = () => { c.bezierCurveTo(ex + side * w * 0.6, ey + h * 0.75, ex - side * w * 0.5, ey + h * 0.8, ex - side * w, ey + 2); };
     c.beginPath(); top(); bot(); c.closePath(); c.fillStyle = '#fbf8f6'; c.fill();
     c.save(); c.clip();
-    const ix = ex + (o.look || 0) * 6, iy = ey + 1, rx = s === 'wide' ? 6.5 : 8.2, ry = s === 'wide' ? 8 : 10.5;
+    const ix = ex + (o.look || 0) * 6, iy = ey + 1, rx = (s === 'wide' ? 6.5 : 8.2) * es, ry = (s === 'wide' ? 8 : 10.5) * es;
     if (o.money) { D.ell(ix, iy, rx, ry, '#ffd23c', { line: false, n: 20 }); D.text('$', ix, iy + 1, '#7a5600', 11); }
     else {
       const g = c.createLinearGradient(0, iy - ry, 0, iy + ry);
       g.addColorStop(0, mix(o.eye, '#0a0610', 0.7)); g.addColorStop(0.45, o.eye); g.addColorStop(1, mix(o.eye, '#ffffff', 0.45));
       c.beginPath(); c.ellipse(ix, iy, rx, ry, 0, 0, Math.PI * 2); c.fillStyle = g; c.fill();
       c.lineWidth = 0.9; c.strokeStyle = mix(o.eye, '#0a0610', 0.75); c.stroke();
-      c.beginPath(); c.ellipse(ix, iy + 0.5, rx * 0.45, ry * 0.52, 0, 0, Math.PI * 2); c.fillStyle = mix(o.eye, '#0a0610', 0.85); c.fill();
+      const pp = o.pin ? 0.16 : 0.45; // pinpoint pupils for the creepy stare
+      c.beginPath(); c.ellipse(ix, iy + 0.5, rx * pp, ry * pp * 1.15, 0, 0, Math.PI * 2); c.fillStyle = mix(o.eye, '#0a0610', 0.9); c.fill();
       c.beginPath(); c.ellipse(ix + 1, iy + ry * 0.55, rx * 0.55, ry * 0.18, 0, 0, Math.PI * 2); c.fillStyle = rgba('#ffffff', 0.22); c.fill();
-      c.beginPath(); c.ellipse(ix - rx * 0.38, iy - ry * 0.4, 2.6, 3.2, -0.4, 0, Math.PI * 2); c.fillStyle = '#ffffff'; c.fill();
+      if (!o.pin) { c.beginPath(); c.ellipse(ix - rx * 0.38, iy - ry * 0.4, 2.6 * es, 3.2 * es, -0.4, 0, Math.PI * 2); c.fillStyle = '#ffffff'; c.fill(); }
       c.beginPath(); c.arc(ix + rx * 0.42, iy + ry * 0.3, 1.2, 0, Math.PI * 2); c.fill();
     }
     // upper lid shadow on the eyeball
@@ -102,7 +105,7 @@ function cface(o) {
     // lid crease
     D.ink([[ex - side * w * 0.4, ey - h - 3.5], [ex + side * w * 0.7, ey - h - 2.5]], 0.7, mix(o.skinS, lc, 0.4));
   };
-  eye(110, -1); eye(160, 1);
+  eye(135 - 25 * (o.eyeGap || 1), -1); eye(135 + 25 * (o.eyeGap || 1), 1);
   const B = o.brows || 'neutral', bc = o.browCol || INK;
   const brow = (bx, side) => {
     const y = B === 'raised' ? 222 : 229;
@@ -112,16 +115,31 @@ function cface(o) {
   };
   brow(110, -1); brow(160, 1);
   // nose: one shadow plane + a small stroke
-  D.fill([[138, 262], [142, 275], [136, 277]], o.skinS);
-  D.ink([[135, 276], [139, 277]], 1.0, mix(o.skinS, '#2a1626', 0.5));
+  const nd = dy * 0.6, ns = o.noseS || 1;
+  D.fill([[138, 262 + nd + (1 - ns) * 10], [138 + 4 * ns, 275 + nd], [138 - 2 * ns, 277 + nd]], o.skinS);
+  D.ink([[135 + (1 - ns) * 2, 276 + nd], [139, 277 + nd]], 1.0, mix(o.skinS, '#2a1626', 0.5));
   // mouth
-  const m = clamp(o.mouth || 0), shp = o.shape || 'flat', my = 293, lc = '#4a2030';
-  if (m > 0.1 || shp === 'shout' || shp === 'o') {
-    const w = shp === 'o' ? 5 + m * 2 : shp === 'shout' ? 14 + m * 3 : 6 + m * 3;
-    const h = shp === 'shout' ? 9 + m * 9 : shp === 'o' ? 5 + m * 3 : 1.5 + m * 7;
-    const pts = [[cx - w, my], [cx, my - 1], [cx + w, my], [cx + w * 0.6, my + h], [cx, my + h + 1], [cx - w * 0.6, my + h]];
-    D.shape(pts, '#5a1f30', { ink: lc, lw: 1.2 });
-    if (h > 5) { c.save(); D.path(pts, true, true); c.clip(); D.fill(ellP(cx, my + h, w * 0.6, h * 0.45, 16), '#d4626f'); D.box(cx - w, my - 1, w * 2, 2.6, '#fbf6f2'); c.restore(); }
+  const m = clamp(o.mouth || 0), shp = o.shape || 'flat', my = o.mouthY || 293, lc = '#4a2030';
+  if (shp === 'creepy') {
+    // a slow, too-wide smile: corners pulled high, a thin dark gap
+    const op = clamp(m) * 5;
+    c.beginPath(); c.moveTo(cx - 17, my - 6); c.quadraticCurveTo(cx, my + 9 + op, cx + 17, my - 6); c.quadraticCurveTo(cx, my + 3, cx - 17, my - 6); c.fillStyle = '#3a0f1c'; c.fill();
+    c.lineWidth = 1.3; c.strokeStyle = lc; c.stroke();
+  } else if (m > 0.1 && shp !== 'shout' && shp !== 'o') {
+    // talking: viseme shape, opened by loudness
+    const v = VIS, open = clamp(m * 1.25);
+    const W = { A: 8, O: 4.8, E: 9.5, M: 7, F: 7.5 }[v] || 7, Hh = { A: 10, O: 8, E: 4.5, M: 0.6, F: 2.4 }[v] || 4;
+    const w = W * (0.85 + 0.15 * open), h = Math.max(0.6, Hh * (0.35 + 0.65 * open));
+    if (v === 'M' || h < 1.2) D.ink([[cx - w * 0.8, my + 1], [cx, my + 1.6], [cx + w * 0.8, my + 1]], 1.5, lc);
+    else {
+      const pts = v === 'O' ? ellP(cx, my + h * 0.5, w, h * 0.55, 16) : [[cx - w, my], [cx - w * 0.4, my - 1], [cx + w * 0.4, my - 1], [cx + w, my], [cx + w * 0.55, my + h], [cx, my + h + 0.8], [cx - w * 0.55, my + h]];
+      D.shape(pts, '#5a1f30', { ink: lc, lw: 1.2 });
+      c.save(); D.path(pts, true, true); c.clip();
+      if (v === 'F' || v === 'E') D.box(cx - w, my - 1.5, w * 2, 2.6, '#fbf6f2');
+      if (h > 4) D.fill(ellP(cx, my + h * 0.95, w * 0.6, h * 0.4, 16), '#d4626f');
+      c.restore();
+    }
+  } else if (m > 0.1 || shp === 'shout' || shp === 'o') {
   } else if (shp === 'smile' || shp === 'grin' || shp === 'smirk') {
     if (shp === 'grin') { D.shape([[cx - 14, my - 2], [cx + 14, my - 2], [cx + 8, my + 7], [cx - 8, my + 7]], '#fbf6f2', { ink: lc, lw: 1.3 }); }
     else if (shp === 'smirk') D.ink([[cx - 8, my + 1], [cx + 2, my + 2.5], [cx + 9, my - 1.5]], 1.4, lc);
@@ -137,7 +155,8 @@ function headXf(t, seed, amt = 1) {
 }
 function bodyXf(t, seed) { const c = D.ctx, s = 1 + Math.sin(t * 1.7 + seed) * 0.006; c.translate(135, 480); c.scale(1, s); c.translate(-135, -480); }
 
-function cuElias(st, talk, blink, t) {
+function cuElias(st, talk, blink, t) { const _bg = D.bg; D.bg = false; try { cuElias_(st, talk, blink, t); } finally { D.bg = _bg; } }
+function cuElias_(st, talk, blink, t) {
   const c = D.ctx, f = st.face || 'smile', sway = Math.sin(t * 1.3) * 2.5;
   // hair behind the head
   c.save(); headXf(t, 1);
@@ -187,7 +206,8 @@ function cuElias(st, talk, blink, t) {
   }
 }
 
-function cuYou(st, talk, blink, t) {
+function cuYou(st, talk, blink, t) { const _bg = D.bg; D.bg = false; try { cuYou_(st, talk, blink, t); } finally { D.bg = _bg; } }
+function cuYou_(st, talk, blink, t) {
   const c = D.ctx, f = st.face || 'neutral';
   c.save(); bodyXf(t, 2);
   const hood = [[-6, 480], [6, 410], [46, 362], [100, 344], [170, 344], [224, 362], [264, 410], [276, 480]];
@@ -223,39 +243,62 @@ function cuYou(st, talk, blink, t) {
   c.restore();
 }
 
-function cuGirl(st, talk, blink, t) {
+function cuGirl(st, talk, blink, t) { const _bg = D.bg; D.bg = false; try { cuGirl_(st, talk, blink, t); } finally { D.bg = _bg; } }
+function cuGirl_(st, talk, blink, t) {
+  // a small child: round face, big eyes set low, short wet bob, a one-eyed rabbit plushie held to her chest
   const c = D.ctx, f = st.face || 'neutral';
-  c.save(); headXf(t, 3, 0.6);
-  const bl = [[66, 180], [58, 330], [70, 420], [94, 440], [100, 300], [96, 200]], br = [[204, 180], [212, 330], [200, 420], [176, 440], [170, 300], [174, 200]];
+  const HC = [[84, 196], [186, 196], [193, 238], [189, 266], [177, 290], [157, 304], [135, 308], [113, 304], [93, 290], [81, 266], [77, 238]];
+  c.save(); headXf(t, 3, f === 'creepy' ? 0.25 : 0.6);
+  if (f === 'creepy') { c.translate(135, 330); c.rotate(-0.09 * ease.io(clamp(st._beatT / 2.5))); c.translate(-135, -330); }
+  const bl = [[70, 190], [62, 300], [78, 334], [98, 322], [96, 210]], br = [[200, 190], [208, 300], [192, 334], [172, 322], [174, 210]];
   D.shape(bl, K.gHair); D.shape(br, K.gHair); D.cel(br, '#14162a', -5, -3);
   c.restore();
   c.save(); bodyXf(t, 3);
-  const cardi = [[18, 480], [30, 372], [80, 336], [190, 336], [240, 372], [252, 480]];
+  const cardi = [[40, 480], [50, 392], [92, 356], [178, 356], [220, 392], [230, 480]];
   D.shape(cardi, K.cardi); D.cel(cardi, K.cardiS, -10, -6); D.rim(cardi, RIM.col, RIM.dx * 1.5, 0, RIM.a);
-  D.shape([[96, 336], [174, 336], [166, 480], [104, 480]], K.dress); D.cel([[96, 336], [174, 336], [166, 480], [104, 480]], K.dressS, -6, -4);
-  D.shape([[116, 332], [154, 332], [150, 346], [120, 346]], '#ede8e1');
-  const bag = [[96, 428], [110, 420], [160, 420], [174, 428], [174, 486], [96, 486]];
-  D.shape(bag, K.bag); D.cel(bag, K.bagS, -6, -4);
-  D.ink([[100, 434], [170, 434]], 0.9, K.bagS);
-  D.ell(98, 446, 10, 8, K.gSkin, { n: 16 }); D.ell(172, 446, 10, 8, K.gSkin, { n: 16 });
+  D.shape([[106, 356], [164, 356], [158, 480], [112, 480]], K.dress); D.cel([[106, 356], [164, 356], [158, 480], [112, 480]], K.dressS, -6, -4);
+  D.shape([[118, 350], [152, 350], [148, 364], [122, 364]], '#ede8e1');
+  // the rabbit plushie: grubby white, one button eye, the other torn out with a loose thread
+  const bob = Math.sin(t * 1.7 + 3) * 0.8;
+  c.save(); c.translate(0, bob);
+  const earL = [[112, 400], [100, 350], [104, 330], [116, 336], [122, 396]], earR = [[150, 398], [160, 344], [170, 332], [176, 344], [160, 402]];
+  for (const e of [earL, earR]) { D.shape(e, '#d9d4cc'); D.cel(e, '#a9a39a', -4, -3); }
+  D.fill([[108, 390], [104, 352], [110, 344], [116, 390]], '#e8b9b9'); D.fill([[154, 392], [162, 352], [168, 346], [160, 394]], '#e8b9b9');
+  const head = ellP(135, 424, 34, 30, 24);
+  D.shape(head, '#ddd8d0'); D.cel(head, '#a9a39a', -6, -5); D.rim(head, RIM.col, RIM.dx, 0, RIM.a * 0.6);
+  D.ell(120, 420, 4.2, 4.6, '#16121c', { line: false, n: 16 }); D.ell(118.8, 418.6, 1.2, 1.2, '#ffffff', { line: false });
+  D.ell(150, 420, 5, 5.5, '#2a1f24', { line: false, n: 16 });            // the torn socket
+  D.ink([[146, 415], [154, 425]], 0.8, '#5a4a50'); D.ink([[154, 415], [146, 425]], 0.8, '#5a4a50');
+  const sw = Math.sin(t * 1.4) * 2;
+  D.ink([[151, 424], [153 + sw * 0.5, 434], [150 + sw, 444]], 0.9, '#3a2e34');  // a dangling thread
+  D.ell(135, 432, 3, 2.2, '#d98a98', { lw: 0.6 }); D.ink([[135, 434], [135, 438], [131, 440]], 0.7, '#6a5050'); D.ink([[135, 438], [139, 440]], 0.7, '#6a5050');
+  D.ink([[112, 438], [118, 446]], 0.7, '#8a8278'); // a stitched seam
   c.restore();
-  c.save(); headXf(t, 3, 0.6);
-  D.shape([[120, 298], [150, 298], [151, 338], [119, 338]], K.gSkinS, { lw: 1 });
-  const fr = [[86, 196], [184, 196], [184, 236], [86, 236]];
-  const ey = blink > 0.6 ? 'closed' : blink > 0.2 ? 'narrow' : f === 'sad' ? 'sad' : 'open';
-  cface({ skin: K.gSkin, skinS: K.gSkinS, eye: '#4a5890', browCol: K.gHair, lashes: 1, fringe: fr, eyes: ey, brows: f === 'sad' ? 'worried' : 'neutral',
-    mouth: talk * 0.7, shape: f === 'smile' ? 'smile' : f === 'sad' ? 'frown' : 'flat', look: f === 'sad' ? 0.25 : 0, blush: 1 });
-  const cap = [[76, 250], [72, 190], [92, 148], [135, 130], [178, 148], [198, 190], [194, 250], [180, 210], [135, 196], [90, 210]];
+  D.ell(104, 446 + bob, 11, 9, K.gSkin, { n: 16 }); D.ell(166, 446 + bob, 11, 9, K.gSkin, { n: 16 });
+  c.restore();
+  c.save(); headXf(t, 3, f === 'creepy' ? 0.25 : 0.6);
+  if (f === 'creepy') { c.translate(135, 330); c.rotate(-0.09 * ease.io(clamp(st._beatT / 2.5))); c.translate(-135, -330); }
+  D.shape([[122, 296], [148, 296], [149, 352], [121, 352]], K.gSkinS, { lw: 1 });
+  const fr = [[86, 196], [184, 196], [184, 232], [86, 232]];
+  const ey = f === 'creepy' ? (blink > 0.6 ? 'half' : 'wide') : blink > 0.6 ? 'closed' : blink > 0.2 ? 'narrow' : f === 'sad' ? 'sad' : 'open';
+  cface({ skin: K.gSkin, skinS: K.gSkinS, eye: f === 'creepy' ? '#a4aec4' : '#4a5890', browCol: K.gHair, lashes: 1, fringe: fr, eyes: ey, brows: f === 'sad' ? 'worried' : 'neutral',
+    head: HC, eyeY: 262, eyeS: 1.14, eyeGap: 1.04, mouthY: 290, noseS: 0.7, pin: f === 'creepy',
+    mouth: talk * 0.6, shape: f === 'creepy' ? 'creepy' : f === 'smile' ? 'smile' : f === 'sad' ? 'frown' : 'flat', look: f === 'sad' ? 0.25 : 0, blush: f !== 'creepy' });
+  if (f === 'sad' && st._talk && talk > 0.05) for (const x of [108, 162]) { const ph = (t * 0.6 + x) % 1; D.shape([[x, 272 + ph * 30], [x + 1.6, 276 + ph * 30], [x, 278 + ph * 30], [x - 1.6, 276 + ph * 30]], '#cfeaff', { lw: 0.5 }); }
+  // short wet bob with blunt bangs and two small ribbons
+  const cap = [[74, 252], [72, 192], [92, 150], [135, 132], [178, 150], [198, 192], [196, 252], [182, 212], [135, 198], [88, 212]];
   const locks = [];
-  for (let i = 0; i < 7; i++) { const x = 84 + i * 15.5; locks.push(lockP([x - 2, 160], [x + 16, 160], [x + 7 + (i - 3) * 1.5, 230 + (i % 2) * 4], (i - 3) * 0.8)); }
-  locks.push(lockP([74, 200], [90, 190], [80, 300], -2), lockP([180, 190], [196, 200], [190, 300], 2));
-  animeHair(cap, locks, K.gHair, '#151830', '#0c0d1c', { x: 135, y: 176, rx: 52, ry: 36, col: '#9fb0e0', a: 0.55 });
+  for (let i = 0; i < 7; i++) { const x = 84 + i * 15.5; locks.push(lockP([x - 2, 162], [x + 16, 162], [x + 7 + (i - 3) * 1.2, 228 + (i % 2) * 3], (i - 3) * 0.6)); }
+  locks.push(lockP([72, 200], [88, 190], [80, 292], -2), lockP([182, 190], [198, 200], [192, 292], 2));
+  animeHair(cap, locks, K.gHair, '#151830', '#0c0d1c', { x: 135, y: 178, rx: 52, ry: 36, col: '#9fb0e0', a: 0.55 });
+  for (const [x, s2] of [[82, -1], [188, 1]]) { D.shape([[x, 196], [x + s2 * 12, 186], [x + s2 * 12, 206]], '#b8324a'); D.shape([[x, 196], [x - s2 * 4, 186], [x - s2 * 4, 206]], '#b8324a'); }
   for (let i = 0; i < 5; i++) { const ph = (t * 0.5 + i * 0.37) % 1; const x = [92, 178, 124, 160, 104][i], y0 = [240, 236, 262, 250, 300][i]; D.shape([[x, y0 + ph * 60], [x + 2, y0 + 4 + ph * 60], [x, y0 + 6 + ph * 60], [x - 2, y0 + 4 + ph * 60]], K.water, { lw: 0.6 }); }
   c.restore();
 }
 
 // ───────── wide-shot bodies (x = centre, y = top of head) ─────────
-function girlBody(x, y, pose, t, frame = 0) {
+function girlBody(x, y, pose, t, frame = 0) { const _bg = D.bg; D.bg = false; try { girlBody_(x, y, pose, t, frame); } finally { D.bg = _bg; } }
+function girlBody_(x, y, pose, t, frame = 0) {
   const sit = pose === 'sit';
   const lo = sit ? 0 : [0, 2, 0, -2][frame % 4];
   if (sit) {
@@ -268,14 +311,24 @@ function girlBody(x, y, pose, t, frame = 0) {
     D.shape([[x - 8, y + 26], [x + 8, y + 26], [x + 11, y + 52], [x - 11, y + 52]], K.dress, { lw: 0.7 });
   }
   D.shape([[x - 9, y + 22], [x + 9, y + 22], [x + 10, y + 36], [x - 10, y + 36]], K.cardi, { lw: 0.7 });
-  D.shape([[x - 6, y + 27], [x + 6, y + 27], [x + 6, y + 37], [x - 6, y + 37]], K.bag, { lw: 0.6 });
+  // the one-eyed rabbit plushie on her lap
+  D.shape([[x - 4.5, y + 26], [x - 5.5, y + 18], [x - 3.5, y + 17], [x - 2.5, y + 26]], '#d9d4cc', { lw: 0.5 });
+  D.shape([[x + 2.5, y + 26], [x + 4, y + 18], [x + 6, y + 18.5], [x + 4.5, y + 26]], '#d9d4cc', { lw: 0.5 });
+  D.ell(x, y + 30, 6, 5, '#ddd8d0', { lw: 0.6, n: 16 }); D.ell(x - 2.2, y + 29.5, 0.7, 0.8, '#16121c', { line: false }); D.ell(x + 2.2, y + 29.5, 0.8, 0.8, '#3a2a30', { line: false });
   D.ell(x - 7, y + 33, 2, 2, K.gSkin, { lw: 0.5 }); D.ell(x + 7, y + 33, 2, 2, K.gSkin, { lw: 0.5 });
   D.shape([[x - 8, y + 8], [x - 6, y + 2], [x, y], [x + 6, y + 2], [x + 8, y + 8], [x + 8, y + 28], [x + 5, y + 26], [x - 5, y + 26], [x - 8, y + 28]], K.gHair, { lw: 0.7 });
-  D.ell(x, y + 12, 6, 7, K.gSkin, { lw: 0.6 });
+  D.ell(x, y + 12, 6.6, 6.8, K.gSkin, { lw: 0.6 });
+  D.shape([[x - 8, y + 6], [x - 11, y + 3], [x - 11, y + 9]], '#b8324a', { lw: 0.4 }); D.shape([[x + 8, y + 6], [x + 11, y + 3], [x + 11, y + 9]], '#b8324a', { lw: 0.4 });
   D.shape([[x - 6.5, y + 7], [x, y + 4], [x + 6.5, y + 7], [x + 6, y + 11], [x - 6, y + 11]], K.gHair, { lw: 0.5 });
-  D.ell(x - 2.4, y + 13, 1, 1.2, INK, { line: false }); D.ell(x + 2.4, y + 13, 1, 1.2, INK, { line: false });
+  D.fill([[x + 1, y + 7], [x + 6.6, y + 9], [x + 6, y + 15], [x + 3, y + 18.5], [x + 4.5, y + 12]], K.gSkinS); // soft shade on the far cheek
+  D.light(ellP(x - 3.6, y + 16, 1.6, 0.8, 10), '#ff8a9a', 0.35); D.light(ellP(x + 3.6, y + 16, 1.6, 0.8, 10), '#ff8a9a', 0.35);
+  D.ink([[x - 1, y + 17.6], [x, y + 18], [x + 1, y + 17.6]], 0.45, '#6a3a44');
+  D.ink([[x - 3.8, y + 11.6], [x - 1.4, y + 11.4]], 0.45, '#2a2440'); D.ink([[x + 1.4, y + 11.4], [x + 3.8, y + 11.6]], 0.45, '#2a2440');
+  D.ell(x - 2.5, y + 13.5, 1.3, 1.6, '#2a3050', { line: false }); D.ell(x + 2.5, y + 13.5, 1.3, 1.6, '#2a3050', { line: false });
+  D.ell(x - 2.9, y + 13, 0.4, 0.4, '#ffffff', { line: false }); D.ell(x + 2.1, y + 13, 0.4, 0.4, '#ffffff', { line: false });
 }
-function youSitBody(x, y, t) {
+function youSitBody(x, y, t) { const _bg = D.bg; D.bg = false; try { youSitBody_(x, y, t); } finally { D.bg = _bg; } }
+function youSitBody_(x, y, t) {
   D.shape([[x - 9, y + 58], [x - 3, y + 58], [x - 3, y + 80], [x - 9, y + 80]], K.jeans, { lw: 0.7, smooth: false });
   D.shape([[x + 3, y + 58], [x + 9, y + 58], [x + 9, y + 80], [x + 3, y + 80]], K.jeans, { lw: 0.7, smooth: false });
   D.ell(x - 7, y + 82, 5, 2.6, K.shoe, { lw: 0.7 }); D.ell(x + 7, y + 82, 5, 2.6, K.shoe, { lw: 0.7 });
@@ -290,7 +343,8 @@ function youSitBody(x, y, t) {
   D.ell(x - 3, y + 12, 1, 1.3, INK, { line: false }); D.ell(x + 3, y + 12, 1, 1.3, INK, { line: false });
   D.ink([[x - 2, y + 17], [x + 2, y + 17]], 0.6);
 }
-function youBackBody(x, y, t, pose = 'walk', sc = 1) {
+function youBackBody(x, y, t, pose = 'walk', sc = 1) { const _bg = D.bg; D.bg = false; try { youBackBody_(x, y, t, pose, sc); } finally { D.bg = _bg; } }
+function youBackBody_(x, y, t, pose = 'walk', sc = 1) {
   const c = D.ctx; c.save(); c.translate(x, y); c.scale(sc, sc);
   const fr = Math.floor(t * 5) % 4, lo = pose === 'walk' ? [0, 3, 0, -3][fr] : 0, bob = pose === 'walk' ? [0, 1, 0, 1][fr] : 0;
   for (const [sx, o] of [[-5, lo], [5, -lo]]) { D.shape([[sx - 3.5 + o, 62 + bob], [sx + 3.5 + o, 62 + bob], [sx + 3.5 + o, 96], [sx - 3.5 + o, 96]], K.jeans, { lw: 0.8, smooth: false }); D.ell(sx + o, 98, 5, 3, K.shoe, { lw: 0.7 }); }
@@ -305,7 +359,8 @@ function youBackBody(x, y, t, pose = 'walk', sc = 1) {
   D.ink([[-5, 2 + bob], [2, 1 + bob]], 0.8, K.hairH);
   c.restore();
 }
-function eliasDeskBody(x, y, t, talk, blink, st) {
+function eliasDeskBody(x, y, t, talk, blink, st) { const _bg = D.bg; D.bg = false; try { eliasDeskBody_(x, y, t, talk, blink, st); } finally { D.bg = _bg; } }
+function eliasDeskBody_(x, y, t, talk, blink, st) {
   // coat silhouette
   D.shape([[x - 46, y + 70], [x - 30, y + 58], [x + 30, y + 58], [x + 46, y + 70], [x + 52, y + 152], [x - 52, y + 152]], K.coat);
   D.shadow([[x - 52, y + 152], [x - 46, y + 70], [x - 38, y + 76], [x - 40, y + 152]], '#3a2a10', 0.3);
@@ -331,6 +386,6 @@ function eliasDeskBody(x, y, t, talk, blink, st) {
   D.light([[x - 8, y + 9], [x + 6, y + 8], [x + 10, y + 13], [x - 4, y + 13]], '#ffffff', 0.7);
   if (blink) { D.ink([[x - 9, y + 31], [x - 4, y + 31]], 0.8); D.ink([[x + 4, y + 31], [x + 9, y + 31]], 0.8); }
   else { D.ink([[x - 10, y + 30], [x - 6, y + 28.5], [x - 3, y + 30]], 1.0); D.ink([[x + 3, y + 30], [x + 6, y + 28.5], [x + 10, y + 30]], 1.0); D.ell(x - 6, y + 31, 1.4, 1.2, K.eEye, { line: false }); D.ell(x + 6, y + 31, 1.4, 1.2, K.eEye, { line: false }); }
-  if (talk) D.shape([[x - 3, y + 40], [x + 3, y + 40], [x + 2, y + 43], [x - 2, y + 43]], '#5a2030', { lw: 0.5 });
+  if (talk > 0.12 && VIS !== 'M') { const h = 0.8 + 2.6 * clamp(talk), w = VIS === 'O' ? 1.8 : 3; D.shape([[x - w, y + 40], [x + w, y + 40], [x + w * 0.6, y + 40 + h], [x - w * 0.6, y + 40 + h]], '#5a2030', { lw: 0.5 }); }
   else D.ink([[x - 4, y + 40], [x, y + 41.5], [x + 4, y + 39.5]], 0.8);
 }

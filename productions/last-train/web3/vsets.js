@@ -2,7 +2,7 @@
 // (multiply shadows, screen glows, light cones, flicker). Same 270×480 layouts as the episode file expects.
 'use strict';
 const W = LW, H = LH;
-const flick = (t, on = 1) => { if (!on) return 1; const n = noise1(t * 9, 3), m = noise1(t * 31, 7); return n > 0.35 ? 0.08 : m > 0.6 ? 0.4 : 1; };
+const flick = (t, on = 0) => { if (!on) return 1; const n = noise1(t * 9, 3), m = noise1(t * 31, 7); return n > 0.35 ? 0.08 : m > 0.6 ? 0.4 : 1; };
 
 // ───────── TRAIN INTERIOR ─────────
 const TRAIN = {
@@ -11,7 +11,7 @@ const TRAIN = {
     // ceiling + light housings
     D.vgrad(0, 0, W, 46, '#d9e1e4', '#b6c2c8');
     D.rect(10, 15, 114, 13, '#f2f5f4', { r: 3 }); D.rect(146, 15, 114, 13, '#f2f5f4', { r: 3 });
-    const on = flick(t, st.flicker);
+    const on = st._dark ? 0 : flick(t, st.flicker);
     const tube = red ? mix('#5a1010', '#ff6b6b', on) : mix('#3a4448', '#ffffff', on);
     D.rect(14, 20, 106, 4, tube, { lw: 0.6, r: 1.5 }); D.rect(150, 20, 106, 4, tube, { lw: 0.6, r: 1.5 });
     D.rect(124, 30, 22, 10, '#98a4aa', { r: 1.5 }); for (let x = 128; x < 144; x += 4) D.ink([[x, 32], [x, 38]], 0.7, '#5d6a70');
@@ -69,6 +69,9 @@ const TRAIN = {
     }
     D.box(98, 330, 74, 4, '#e6c83c');
     for (const x of [95, 176]) D.rect(x - 1.5, 46, 3, 440, '#e6cf6a', { r: 1.5, lw: 0.8 });
+    // the passenger stop-request button
+    D.rect(167, 140, 14, 22, '#d8dde0', { r: 2 }); D.ell(174, 148, 4.4, 4.4, '#d22a2a', { n: 20 }); D.light(ellP(173, 146.6, 1.8, 1.2, 12), '#ffffff', 0.6);
+    D.text('STOP', 174, 157.5, '#2a2a33', 2.8);
     // characters
     const g = st.girl;
     if (g && g !== 'none' && g !== 'gone') {
@@ -76,11 +79,19 @@ const TRAIN = {
       if (g === 'door') { girlBody(135, 262, 'stand', t, 0); D.shadow(rr(120, 258, 30, 80, 4), '#000000', 0.85); }
       else if (g === 'enter') { const y = 262 + ease.out(clamp(gt / 2.5)) * 6; girlBody(135, y, 'stand', t, gt < 2.5 ? Math.floor(gt * 4) : 0); }
       else if (g === 'walk') { const k = ease.io(clamp(gt / 3.4)); if (k < 1) girlBody(lerp(135, 205, k), lerp(268, 238, k), 'stand', t, Math.floor(gt * 5)); else girlBody(218, 222, 'sit', t); }
-      else if (g === 'sit') girlBody(218, 222, 'sit', t);
-      if (g === 'sit' || (g === 'walk' && gt > 3.4)) for (let i = 0; i < 3; i++) { const ph = (t * 0.9 + i * 0.33) % 1; D.ell(214 + i * 4, 276 + ph * 24, 0.9, 1.4, K.water, { line: false }); }
+      else if (g === 'sit' || g === 'shadow') {
+        // in the dark she is only a silhouette sitting across from you
+        if (g === 'shadow' || st._dark) { D.ctx.save(); D.ctx.filter = 'brightness(0.06)'; girlBody(218, 222, 'sit', t); D.ctx.restore(); }
+        else girlBody(218, 222, 'sit', t);
+      }
+      // water drips off her... and fades out in mid-air, never reaching the floor
+      if ((g === 'sit' && !st._dark) || (g === 'walk' && gt > 3.4)) for (let i = 0; i < 4; i++) {
+        const ph = (t * 0.8 + i * 0.27) % 1, x = 212 + i * 4;
+        D.ctx.save(); D.ctx.globalAlpha = clamp(1 - ph * 1.25); D.ell(x, 268 + ph * 16, 0.9, 1.5, K.water, { line: false }); D.ctx.restore();
+      }
     }
     if (st.you === 'sit') youSitBody(52, 212, t);
-    if (st.pov) this.pov(st, t);
+    if (st.pov) { D.bg = false; this.pov(st, t); D.bg = true; }
   },
   pov(st, t) {
     const y = 392 + Math.sin(t * 1.7) * 1.5;
@@ -98,16 +109,31 @@ const TRAIN = {
     D.ink([[104, y + 34], [110, y + 33]], 0.8, K.skinS); D.ink([[166, y + 33], [160, y + 34]], 0.8, K.skinS);
   },
   light(st, t) {
-    const on = flick(t, st.flicker), red = st.red;
+    const on = st._dark ? 0 : flick(t, st.flicker), red = st.red;
     if (red) { D.dark('#ff1e2e', 0.95); D.dark('#3a0610', 0.55); D.glow(135, 24, 240, '#ff2a3a', 0.3 + 0.12 * Math.sin(t * 6)); }
-    else { D.dark(st.flicker ? '#5a6a8c' : '#8a97b8', st.flicker ? 0.55 * (1.3 - on * 0.5) : 0.35); }
-    if (on > 0.5) { D.glow(67, 26, 150, red ? '#ff5a5a' : '#e8f6ff', 0.32 * on); D.glow(203, 26, 150, red ? '#ff5a5a' : '#e8f6ff', 0.32 * on); }
+    else { D.dark(st.flicker ? '#4a5880' : '#6c7aa6', st.flicker ? 0.7 * (1.3 - on * 0.5) : 0.6); }
+    if (on > 0.5 && !st._dark) { D.glow(67, 26, 150, red ? '#ff5a5a' : '#e8f6ff', 0.32 * on); D.glow(203, 26, 150, red ? '#ff5a5a' : '#e8f6ff', 0.32 * on); }
     // floor darker toward camera
     const c = D.ctx; c.save(); c.globalCompositeOperation = 'multiply'; const g = c.createLinearGradient(0, 300, 0, H); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(40,40,70,0.6)'); c.fillStyle = g; c.fillRect(0, 300, W, 180); c.restore();
     if (st.moving) { const lamp = (t * 1.4) % 1; D.glow(W + 40 - lamp * (W + 120), 200, 120, red ? '#ff4040' : '#ffcf86', 0.28); }
-    if (st._doors > 0 && st.ghost) D.glow(135, 220, 90, '#6fa088', 0.35 * st._doors);
+    if (st._dark) { D.dark('#04050a', 0.9); D.dark('#0a0c16', 0.5, 'source-over'); }
+    if (st._doors > 0 && st.ghost) {
+      D.glow(135, 220, 90, '#6fa088', 0.35 * st._doors);
+      const fl = noise1(t * 7, 9) > -0.1 ? (noise1(t * 40, 2) > -0.3 ? 1 : 0.3) : 0.05; // a dying lamp at the far end
+      VFX.lamp(150, 236, 3, '#d8f0c8', 0.9 * fl * st._doors, { streakLen: 14, floorY: 300, reflH: 30 });
+      VFX.fog(t, 250, 330, '#7fb89a', 0.18 * st._doors, 2);
+    }
     if (st.pov && st.phone && st.phone !== 'off') D.glow(135, 432, 110, '#7fb8ff', 0.45);
     if (st.girl === 'sit') D.glow(218, 250, 40, '#9fc8ff', 0.25);
+    // depth: glowing tubes with floor reflections, light shafts, dust in the air, low fog when it turns strange
+    const tc = red ? '#ff5a5a' : '#dff4ff';
+    if (on > 0.3 && !st._dark) {
+      for (const x of [34, 67, 100, 170, 203, 236]) VFX.lamp(x, 22, 6, tc, 0.8 * on, { floorY: 304, reflH: 110, streakLen: 26 });
+      VFX.shaft(67, 26, 14, 124, 300, tc, 0.1 * on, t, 1); VFX.shaft(203, 26, 146, 256, 300, tc, 0.1 * on, t, 2);
+    }
+    VFX.dust(t, 46, 0, 30, W, 330, red ? '#ffb4a4' : '#eef8ff', 0.55 * Math.max(0.3, on));
+    if (red || st.ghost || st.flicker) VFX.fog(t, 272, 430, red ? '#ff5a5a' : st.ghost ? '#7fb89a' : '#9fb0d0', red ? 0.22 : 0.16, 5);
+    if (st._doors > 0 && st.ghost) VFX.fog(t * 0.6, 220, 330, '#8fd0a8', 0.2 * st._doors, 3);
   },
 };
 
@@ -170,8 +196,8 @@ const ROOM = {
     D.rect(104, y + 5, 62, 110, '#141c30', { r: 4, line: false });
     D.text('1:37', 135, y + 12, '#ffffff', 7);
     if (scr === 'feed') for (let i = 0; i < 6; i++) { D.rect(108, y + 20 + i * 15, 54, 12, '#24304e', { r: 2, line: false }); D.box(110, y + 22 + i * 15, 8, 8, ['#e07a5f', '#81b29a', '#f2cc8f', '#3d85c6', '#c06c84', '#6c5b7b'][i]); }
-    if (scr === 'bank') { D.rect(108, y + 20, 54, 44, '#1d3d2f', { r: 3, line: false }); D.text('BALANCE', 135, y + 28, '#9fe0b8', 5.5); D.text('12.40 DH', 135, y + 44, '#ffffff', 9); D.rect(108, y + 68, 54, 9, '#3a1d1d', { r: 2, line: false }); D.text('RENT DUE', 135, y + 72.5, '#ff8c8c', 5); }
-    if (scr === 'ad') { D.rect(108, y + 20, 54, 74, '#3a0d12', { r: 3, line: false }); D.box(108, y + 20, 54, 11, '#d4202c'); D.text('URGENT', 135, y + 25.5, '#ffffff', 6); D.text('3,000 DH', 135, y + 44, '#ffd23c', 8); D.text('2 HOURS', 135, y + 56, '#ffffff', 6); D.text('CALL NOW', 135, y + 80, '#ff8c8c', 5.5); }
+    if (scr === 'bank') { D.rect(108, y + 20, 54, 44, '#1d3d2f', { r: 3, line: false }); D.text('BALANCE', 135, y + 28, '#9fe0b8', 5.5); D.text('$12.40', 135, y + 44, '#ffffff', 9); D.rect(108, y + 68, 54, 9, '#3a1d1d', { r: 2, line: false }); D.text('RENT DUE', 135, y + 72.5, '#ff8c8c', 5); }
+    if (scr === 'ad') { D.rect(108, y + 20, 54, 74, '#3a0d12', { r: 3, line: false }); D.box(108, y + 20, 54, 11, '#d4202c'); D.text('URGENT', 135, y + 25.5, '#ffffff', 6); D.text('$3,000', 135, y + 44, '#ffd23c', 8); D.text('2 HOURS', 135, y + 56, '#ffffff', 6); D.text('CALL NOW', 135, y + 80, '#ff8c8c', 5.5); }
     D.shape([[84, y + 50], [100, y + 42], [106, y + 70], [104, y + 96], [88, y + 98]], K.skin, { lw: 1.1 });
     D.shape([[186, y + 50], [170, y + 42], [164, y + 70], [166, y + 96], [182, y + 98]], K.skin, { lw: 1.1 });
   },
@@ -181,6 +207,11 @@ const ROOM = {
     D.glow(80, 205, 110, '#b9d2ff', 0.45);
     D.cone(205, 60, 120, 260, 330, '#7d96e8', 0.18);
     D.glow(232, 62, 30, '#fff6d6', 0.5);
+    VFX.shaft(205, 60, 118, 262, 334, '#9db0ff', 0.13, t, 3);
+    VFX.dust(t, 34, 120, 70, 262, 330, '#d4dcff', 0.65, 2);
+    VFX.lamp(232, 62, 5, '#fff6d6', 0.55, { streakLen: 30 });
+    VFX.lamp(80, 205, 9, '#b9d2ff', 0.35, { streak: false });
+    VFX.steam(129, 210, t, 0.55, 30); VFX.steam(139, 220, t + 1.3, 0.45, 26);
   },
 };
 
@@ -203,7 +234,7 @@ const PHONE = {
       T('• 2 hours per shift', y + 108, '#eeeef6', 2, 10, { align: 'left', x: x + 20, weight: 700 });
       T('• No experience needed', y + 126, '#eeeef6', 4, 10, { align: 'left', x: x + 20, weight: 700 });
       T('• No qualifications', y + 144, '#eeeef6', 5, 10, { align: 'left', x: x + 20, weight: 700 });
-      D.rect(x + 10, y + 162, w - 20, 54, '#3e2d08', { r: 6, line: reveal(3) }); T('3,000 DH', y + 184, '#ffd23c', 3, 24); T('PER SHIFT', y + 204, '#ffd23c', 3, 9);
+      D.rect(x + 10, y + 162, w - 20, 54, '#3e2d08', { r: 6, line: reveal(3) }); T('$3,000', y + 184, '#ffd23c', 3, 24); T('PER SHIFT', y + 204, '#ffd23c', 3, 9);
       T('LOCATION: CONFIDENTIAL', y + 280, '#ff7a7a', 7, 10);
       D.rect(x + 30, y + 312, w - 60, 38, '#d22432', { r: 19, line: reveal(8) }); T('CALL NOW', y + 331, '#ffffff', 8, 14);
       T('+212 6?? ??? ???', y + 372, '#a8a8b8', 9, 9, { weight: 700 });
@@ -242,6 +273,7 @@ const PHONE = {
   light(st, t) {
     D.glow(135, 250, 220, st.phone === 'ad' ? '#ff7a7a' : st.phone === 'cash' ? '#ffe28a' : '#9fc3ff', 0.22);
     if (st.phone === 'cash') for (let i = 0; i < 14; i++) { const ph = (t * 0.7 + i * 0.13) % 1; D.glow(60 + (i * 41) % 150, 120 + ph * 160, 4, '#fff6b0', 0.9, 'lighter'); }
+    VFX.bokeh(t, 7, st.phone === 'ad' ? '#ff8a8a' : st.phone === 'cash' ? '#ffe28a' : '#9fc3ff', 0.1, 5);
   },
 };
 
@@ -256,14 +288,13 @@ const OFFICE = {
     D.rect(240, 148, 22, 7, '#5a4030', { r: 1 }); D.shape([[236, 128], [252, 102], [264, 130], [250, 148]], '#5a8a52'); D.shape([[246, 148], [244, 118], [256, 116]], '#4a7a46');
     D.rect(6, 118, 26, 114, '#4a3628', { r: 2 }); for (let yy = 130; yy < 230; yy += 22) { D.box(8, yy, 22, 2, '#2a1f19'); D.box(10, yy - 10, 4, 10, '#a83838'); D.box(15, yy - 12, 3, 12, '#3870a8'); D.box(19, yy - 9, 4, 9, '#d8b060'); }
     // Elias (behind the desk)
-    if (st.elias === 'sit') eliasDeskBody(135, 150, t, st._talk.elias > 0.15 ? 1 : 0, (t % 4.3) < 0.13 ? 1 : 0, st);
+    if (st.elias === 'sit') { VIS = (st._vis && st._vis.elias) || 'M'; } if (st.elias === 'sit') eliasDeskBody(135, 150, t, st._talk.elias || 0, (t % 4.3) < 0.13 ? 1 : 0, st);
     // desk
     D.rect(18, 296, 234, 15, '#7a5236', { r: 2 }); D.shape([[24, 311], [246, 311], [246, 372], [24, 372]], '#523624');
     D.light([[20, 297], [250, 297], [250, 300], [20, 300]], '#ffffff', 0.18, { smooth: false });
     D.vgrad(0, 372, W, 108, '#221c28', '#120f16');
     D.ink([[52, 264], [52, 296]], 2.2); D.ell(54, 296, 10, 2, '#2a2a2a', { lw: 0.8 }); D.shape([[40, 264], [68, 264], [60, 248], [48, 248]], '#2a7a5e');
     D.rect(196, 282, 14, 14, '#f2eee8', { r: 2 }); D.ell(212, 289, 3, 4, null, { lw: 1.2 }); D.ell(203, 283, 6, 1.5, '#5a321e', { lw: 0.5 });
-    for (let i = 0; i < 3; i++) { const ph = (t * 0.5 + i * 0.33) % 1; D.ctx.save(); D.ctx.globalAlpha = 0.55 * (1 - ph); D.ink([[200 + i * 3, 278 - ph * 10], [203 + i * 3 + Math.sin(ph * 6 + i) * 2, 270 - ph * 20]], 1.0, '#e8e4f0'); D.ctx.restore(); }
     D.rect(150, 288, 36, 8, '#d4b050', { r: 1 }); D.text('ELIAS', 168, 292.3, '#2a1f10', 5);
     if (st.contract) { const k = st.contract === 1 ? ease.out(clamp(st._contractT / 0.8)) : 1; const y = lerp(296, 318, k); D.rect(112, y - 2, 36, 11, '#f6f3ea', { r: 0.5, lw: 0.8 }); for (let i = 0; i < 3; i++) D.ink([[116, y + 1 + i * 2.6], [142, y + 1 + i * 2.6]], 0.5, '#b9b4a6'); if (st.contract === 2) { D.ink([[128, y + 7], [134, y + 5], [140, y + 7]], 0.8, '#2a3fa0'); D.ell(117, y + 6, 2.5, 2, '#c8323a', { line: false }); } }
     if (st.envelope) { const k = ease.out(clamp(st._envelopeT / 0.8)); const y = lerp(298, 322, k); D.rect(114, y - 3, 42, 16, '#e5d4ac', { r: 1 }); D.ink([[114, y - 3], [135, y + 6], [156, y - 3]], 0.8); D.ell(135, y + 5, 3, 2.5, '#b8323a', { lw: 0.5 }); }
@@ -280,6 +311,12 @@ const OFFICE = {
     D.glow(135, 150, 160, '#6a86d8', 0.22);
     D.glow(196, 72, 40, '#fff6d6', 0.4);
     D.glow(203, 285, 30, '#ffd9a0', 0.2);
+    VFX.lamp(54, 262, 6, '#ffc879', 0.8, { streakLen: 36 });
+    VFX.shaft(54, 262, 14, 104, 345, '#ffc879', 0.16, t, 4);
+    VFX.dust(t, 22, 14, 262, 104, 340, '#ffe2b0', 0.8, 3);
+    VFX.lamp(196, 72, 6, '#fff6d6', 0.45, { streakLen: 30 });
+    VFX.steam(203, 280, t, 0.75, 36);
+    VFX.dust(t, 20, 40, 40, 230, 230, '#bcd0ff', 0.35, 4);
   },
 };
 
@@ -307,12 +344,17 @@ const STATION = {
     if (st.you === 'phone') youBackBody(150, 340, t, 'phone');
   },
   light(st, t) {
-    D.dark('#5a6290', 0.4);
+    D.dark('#4a5284', 0.55);
     const f = 0.85 + 0.15 * noise1(t * 4, 2);
     D.glow(70, 24, 120, '#cfeeff', 0.35 * f); D.glow(200, 24, 120, '#cfeeff', 0.35);
     D.cone(172, 132, 120, 250, 420, '#ffd99a', 0.3);
     D.glow(172, 220, 90, '#ffe2b0', 0.35);
     D.glow(135, 98, 20, '#ffffff', 0.25);
+    for (const x of [44, 96, 174, 226]) VFX.lamp(x, 24, 5, '#cfeeff', 0.5 * f, { floorY: 336, reflH: 100, streakLen: 30 });
+    VFX.shaft(172, 132, 116, 254, 430, '#ffd99a', 0.14, t, 5);
+    VFX.lamp(172, 140, 7, '#ffe2b0', 0.5, { streak: false });
+    VFX.dust(t, 40, 0, 40, W, 420, '#e6f2ff', 0.5, 5);
+    VFX.fog(t, 300, 470, '#a8b8d8', 0.14, 3);
   },
 };
 
@@ -329,17 +371,28 @@ function cuBg(kind, st, t) {
     if (st.moving) D.glow(W - ((t * 360) % (W + 200)), 150, 40, '#ffd99a', 0.7);
   }
 }
+let CUBG = null, CUBG2 = null;
 const CU = (kind, fn, bgKind) => ({
   draw(st, t) {
-    cuBg(st.bg || bgKind, st, t);
+    // depth of field: the background is painted on its own layer and blurred behind the sharp character
+    if (!CUBG) CUBG = mk(270, 480);
+    const [bc, bx] = CUBG, keep = D.ctx;
+    bx.setTransform(1, 0, 0, 1, 0, 0); bx.filter = 'none'; bx.clearRect(0, 0, 270, 480);
+    D.ctx = bx; cuBg(st.bg || bgKind, st, t); D.ctx = keep;
+    if (!CUBG2) CUBG2 = mk(270, 480);
+    const [b2, b2x] = CUBG2; b2x.clearRect(0, 0, 270, 480); b2x.filter = 'blur(1.6px)'; b2x.drawImage(bc, 0, 0); b2x.filter = 'none';
+    keep.drawImage(b2, -4, -4, W + 8, H + 8);
     // smooth blink: lids close and open over ~0.18 s every few seconds
     const bt = (t + (kind === 'girl' ? 1.3 : kind === 'you' ? 0.6 : 0)) % 3.7, blink = bt < 0.18 ? Math.sin(Math.PI * bt / 0.18) : 0;
     const bgk = st.bg || bgKind;
     RIM = kind === 'elias' ? { col: '#ffcf8a', dx: 3, dy: 0, a: 0.75 } : st.red ? { col: '#ff5a5a', dx: -3, dy: 0, a: 0.8 } : bgk === 'station' ? { col: '#bfe8ff', dx: -3, dy: 0, a: 0.6 } : { col: '#cfe6ff', dx: -3, dy: 0, a: 0.6 };
+    VIS = (st._vis && st._vis[kind]) || 'M';
     fn(st, st._talk[kind] || 0, blink, t);
   },
   light(st, t) {
     const bgk = st.bg || bgKind;
+    VFX.bokeh(t, 6, kind === 'elias' ? '#ffd27a' : st.red ? '#ff6a6a' : '#cfe6ff', 0.12, kind.length);
+    VFX.dust(t, 24, 0, 0, W, H, '#ffffff', 0.35, 7);
     if (kind === 'elias') { D.dark('#6a5a90', 0.25); D.glow(40, 330, 240, '#ffc27a', 0.35); D.glow(250, 160, 200, '#7e98ff', 0.3); return; }
     if (kind === 'girl') { const on = noise1(t * 5, 3) > 0.5 ? 0.6 : 1; D.dark('#50608a', 0.45 * (1.4 - on * 0.4)); D.glow(135, 60, 260, '#e0f0ff', 0.3 * on); D.glow(270, 260, 160, '#6fb6ff', 0.3); return; }
     if (bgk === 'station') { D.dark('#5a6290', 0.35); D.glow(135, 40, 260, '#cfeeff', 0.3); if (st.face === 'angry') D.glow(260, 300, 200, '#ff4a4a', 0.35); return; }
