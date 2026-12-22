@@ -45,8 +45,8 @@ async function main() {
     ff.stdin.end(); await new Promise((r) => ff.on('close', r)); await st.close(); return file;
   }));
   fs.writeFileSync('cache/parts.txt', parts.map((p) => `file '${path.resolve(p)}'`).join('\n'));
-  const enc = (vf, rate, file) => execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', 'cache/parts.txt', '-ss', from, '-t', to - from, '-i', `cache/${ep}-mix.wav`, '-map', '0:v', '-map', '1:a', '-vf', vf, '-c:v', 'libx264', '-preset', 'medium', '-crf', '21', '-maxrate', rate, '-bufsize', `${parseInt(rate) * 2}k`, '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', file], { stdio: 'inherit' });
-  enc('null', '9000k', `out/${ep}-1080.mp4`); enc('scale=720:-2', '2600k', `out/${ep}-720-phone.mp4`);
+  const enc = (vf, rate, file) => execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', 'cache/parts.txt', '-ss', from, '-t', to - from, '-i', `cache/${ep}-mix.wav`, '-map', '0:v', '-map', '1:a', '-vf', vf, '-c:v', 'libx264', '-preset', 'slow', '-crf', '22', '-maxrate', rate, '-bufsize', `${parseInt(rate) * 2}k`, '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', file], { stdio: 'inherit' });
+  enc('null', '6000k', `out/${ep}-1080.mp4`); enc('scale=720:-2', '1500k', `out/${ep}-720-phone.mp4`);
   console.log('done', ((Date.now() - t0) / 1000).toFixed(0) + 's');
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) await main();
