@@ -59,7 +59,7 @@ const voiceWav = path.join(work, 'voice-track.wav');
 const lw = tl.wavs.filter((w) => w.wav);
 if (lw.length) {
   // per-character treatment: the announcer is an old PA speaker, the girl has a faint ghostly echo
-  const fx = { ann: 'highpass=f=450,lowpass=f=3200,acrusher=bits=10:mix=0.3,aecho=0.8:0.5:120|260:0.35|0.2,volume=1.3', girl: 'aecho=0.8:0.35:90|180:0.18|0.1', nar: 'acompressor=threshold=0.1:ratio=3:attack=5:release=100', you: '', elias: '',
+  const fx = { ann: 'highpass=f=450,lowpass=f=3200,acrusher=bits=10:mix=0.3,aecho=0.8:0.5:120|260:0.35|0.2,volume=1.3', girl: 'aecho=0.8:0.35:90|180:0.18|0.1', mom: 'aecho=0.8:0.4:110|230:0.2|0.12', nar: 'acompressor=threshold=0.1:ratio=3:attack=5:release=100', you: '', elias: '',
     // a thought inside his head: close, with a short tight room around it
     inner: 'highpass=f=110,acompressor=threshold=0.08:ratio=4:attack=3:release=80,aecho=0.85:0.55:28|61|97:0.32|0.22|0.12,volume=1.15' };
   const inputs = lw.flatMap((w) => ['-i', w.wav]);

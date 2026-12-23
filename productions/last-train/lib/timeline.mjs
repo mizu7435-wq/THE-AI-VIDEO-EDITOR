@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 export const GAP = 0.34; // breath between lines in a beat
 export const CUT_PRE = 0.3;
 // Stickmotion-style pace: the narrator and you talk fast; Elias takes his time.
-export const TEMPO = { nar: 1.0, you: 1.02, elias: 0.98, girl: 0.96, ann: 0.95 };
+export const TEMPO = { nar: 1.0, you: 1.02, elias: 0.98, girl: 0.96, ann: 0.95, mom: 0.96 };
 
 // Censor swears in captions only (the audio keeps them).
 const SWEARS = /\b(fuck\w*|shit\w*|ass|hell|damn\w*|goddamn)\b/gi;
@@ -108,7 +108,7 @@ export function build(ep, jobs, { scratch = false } = {}) {
   }
   // State changes carried by lines become timed events.
   const events = lines.filter((l) => l.state).map((l) => ({ beat: l.beat, t: l.start, state: l.state }));
-  return { title: ep.title, duration: t, beats, lines: lines.map(({ wav, ...l }) => l), wavs: lines.map((l) => ({ wav: l.wav, start: l.start, who: l.who, end: l.end, fx: l.fx })), sfx, labels, cams, events };
+  return { title: ep.title, meta: ep.meta || {}, duration: t, beats, lines: lines.map(({ wav, ...l }) => l), wavs: lines.map((l) => ({ wav: l.wav, start: l.start, who: l.who, end: l.end, fx: l.fx })), sfx, labels, cams, events };
 }
 
 export function probe(file) {

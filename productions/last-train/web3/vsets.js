@@ -5,6 +5,10 @@ const W = LW, H = LH;
 const flick = (t, on = 0) => { if (!on) return 1; const n = noise1(t * 9, 3), m = noise1(t * 31, 7); return n > 0.35 ? 0.08 : m > 0.6 ? 0.4 : 1; };
 
 // ───────── TRAIN INTERIOR ─────────
+function centerK(st) {
+  if (st.center !== 'leave') return st.center ? 1 : 0;
+  const k = 1 - clamp(st._centerT / 4.5); return Math.floor(k * 5) / 5 * (noise1(st._centerT * 20, 6) > -0.6 ? 1 : 0.5);
+}
 const TRAIN = {
   draw(st, t) {
     const red = st.red;
@@ -61,23 +65,56 @@ const TRAIN = {
         D.vgrad(98, 240, 74, 92, '#0d120e', '#223024');
         D.rect(116, 150, 38, 10, '#1d2420', { r: 1, lw: 0.8 });
         for (let i = 0; i < 9; i++) D.ell(104 + (i * 23) % 64, 270 + (i * 17) % 50, 3, 1, 'rgba(120,160,130,0.25)', { line: false });
+      } else if (st.center) {
+        // the Center: warm, golden, like late afternoon at midnight
+        D.vgrad(98, 96, 74, 150, '#ffe7b4', '#f2b277');
+        D.rect(104, 104, 62, 30, '#f8efd8', { r: 1, lw: 0.5 }); D.rect(110, 112, 22, 22, '#e4caa0', { r: 1, lw: 0.4 }); D.rect(138, 112, 22, 22, '#e4caa0', { r: 1, lw: 0.4 });
+        D.rect(114, 140, 42, 11, '#2e5a48', { r: 1.5, lw: 0.6 }); D.text('CENTER', 135, 145.8, '#fff6dc', 5.4);
+        D.vgrad(98, 246, 74, 86, '#e6a46a', '#b0704c');
+        for (let i = 0; i < 4; i++) D.ink([[98, 262 + i * i * 6], [172, 262 + i * i * 6]], 0.4, 'rgba(120,60,30,0.3)', false, 0.1);
+        D.box(98, 290, 74, 2, '#fff0b0');
+        for (let i = 0; i < 7; i++) D.ell(104 + (i * 23) % 64, 300 + (i * 17) % 28, 3, 1, 'rgba(255,230,180,0.3)', { line: false });
+        const m = st.mother, g = st.girl, gt = st._girlT;
+        if (m && m !== 'gone') motherBody(150, 240, t, g === 'hug' ? 'hug' : m, 0.74);
+        const small = (x, y, sc, pose, fr) => { const c = D.ctx; c.save(); c.translate(x, y); c.scale(sc, sc); girlBody(0, 0, pose, t, fr); c.restore(); };
+        if (g === 'hug') small(146, 254, 0.62, 'stand', 0);
+        if (g === 'wave') small(140, 254, 0.62, 'stand', 0);
+        if (g === 'exit' && gt > 2.6) { const k = ease.io(clamp((gt - 2.6) / 1.6)); small(lerp(135, 144, k), lerp(262, 254, k), lerp(1, 0.62, k), 'stand', k < 1 ? Math.floor(gt * 6) : 0); }
       } else { D.vgrad(98, 240, 74, 92, '#5c6474', '#3a4150'); D.box(98, 300, 74, 3, '#e6c83c'); }
     }
     if (leaf > 0.5) {
       D.rect(98, 96, leaf, 236, '#cdd6d9', { r: 1 }); D.rect(172 - leaf, 96, leaf, 236, '#cdd6d9', { r: 1 });
-      if (leaf > 28) { D.rect(98 + leaf - 30, 112, 24, 74, st.ghost ? '#0e1410' : '#18202c', { r: 3 }); D.rect(172 - leaf + 6, 112, 24, 74, st.ghost ? '#0e1410' : '#18202c', { r: 3 }); }
+      if (leaf > 28) {
+        const wc = st.center ? mix('#18202c', '#f2b277', centerK(st)) : st.ghost ? '#0e1410' : '#18202c';
+        D.rect(98 + leaf - 30, 112, 24, 74, wc, { r: 3 }); D.rect(172 - leaf + 6, 112, 24, 74, wc, { r: 3 });
+      }
     }
     D.box(98, 330, 74, 4, '#e6c83c');
     for (const x of [95, 176]) D.rect(x - 1.5, 46, 3, 440, '#e6cf6a', { r: 1.5, lw: 0.8 });
     // the passenger stop-request button
     D.rect(167, 140, 14, 22, '#d8dde0', { r: 2 }); D.ell(174, 148, 4.4, 4.4, '#d22a2a', { n: 20 }); D.light(ellP(173, 146.6, 1.8, 1.2, 12), '#ffffff', 0.6);
     D.text('STOP', 174, 157.5, '#2a2a33', 2.8);
+    if (st.stop) {
+      const on = st._stopT < 0.6 ? (Math.floor(st._stopT * 10) % 2) : 1;
+      D.ell(174, 148, 4.4, 4.4, on ? '#ff5a5a' : '#d22a2a', { n: 20, line: false }); D.light(ellP(173, 146.6, 2.2, 1.5, 12), '#ffffff', 0.8 * on);
+      D.rect(106, 84, 58, 9, '#140a0c', { r: 1.5, lw: 0.6 }); if (on) D.text('STOP REQUESTED', 135, 88.8, '#ff4a4a', 3.6);
+    }
     // characters
     const g = st.girl;
     if (g && g !== 'none' && g !== 'gone') {
       const gt = st._girlT;
       if (g === 'door') { girlBody(135, 262, 'stand', t, 0); D.shadow(rr(120, 258, 30, 80, 4), '#000000', 0.85); }
       else if (g === 'enter') { const y = 262 + ease.out(clamp(gt / 2.5)) * 6; girlBody(135, y, 'stand', t, gt < 2.5 ? Math.floor(gt * 4) : 0); }
+      else if (g === 'exit') {
+        // she slides off the seat and runs to the doors; past 2.6 s she is drawn on the platform
+        const k = ease.io(clamp(gt / 2.6));
+        if (gt <= 2.6) girlBody(lerp(218, 135, k), lerp(222, 262, k), k < 0.15 ? 'sit' : 'stand', t, Math.floor(gt * 7));
+        // and now the water falls all the way down
+        for (let i = 0; i < 5; i++) { const ph = (t * 1.3 + i * 0.21) % 1, x0 = lerp(218, 135, clamp((gt - ph * 0.5) / 2.6)) - 4 + i * 2;
+          if (gt < 2.8) { D.ctx.save(); D.ctx.globalAlpha = 0.9; D.ell(x0, 268 + ph * 62, 0.9, 1.6, K.water, { line: false }); D.ctx.restore(); } }
+        for (let i = 0; i < 8; i++) { const x = lerp(210, 140, i / 7); D.ell(x, 332 + (i % 2) * 2, 2.6, 0.8, 'rgba(169,220,255,0.55)', { line: false }); }
+      }
+      else if (g === 'give') { girlBody(135, 262, 'stand', t, 0); }
       else if (g === 'walk') { const k = ease.io(clamp(gt / 3.4)); if (k < 1) girlBody(lerp(135, 205, k), lerp(268, 238, k), 'stand', t, Math.floor(gt * 5)); else girlBody(218, 222, 'sit', t); }
       else if (g === 'sit' || g === 'shadow') {
         // in the dark she is only a silhouette sitting across from you
@@ -90,6 +127,7 @@ const TRAIN = {
         D.ctx.save(); D.ctx.globalAlpha = clamp(1 - ph * 1.25); D.ell(x, 268 + ph * 16, 0.9, 1.5, K.water, { line: false }); D.ctx.restore();
       }
     }
+    if (st.puddle) for (let i = 0; i < 8; i++) { const x = lerp(210, 140, i / 7); D.ell(x, 332 + (i % 2) * 2, 2.6, 0.8, 'rgba(169,220,255,0.5)', { line: false }); }
     if (st.you === 'sit') youSitBody(52, 212, t);
     if (st.pov) { D.bg = false; this.pov(st, t); D.bg = true; }
   },
@@ -123,6 +161,17 @@ const TRAIN = {
       VFX.lamp(150, 236, 3, '#d8f0c8', 0.9 * fl * st._doors, { streakLen: 14, floorY: 300, reflH: 30 });
       VFX.fog(t, 250, 330, '#7fb89a', 0.18 * st._doors, 2);
     }
+    if (st.center) {
+      const k = Math.max(st._doors, centerK(st) * 0.6);
+      if (k > 0.01) {
+        D.glow(135, 200, 130, '#ffcf8a', 0.55 * k); D.glow(135, 330, 110, '#ffb070', 0.35 * k);
+        VFX.lamp(135, 100, 6, '#fff0c8', 0.9 * st._doors, { floorY: 290, reflH: 40, streakLen: 18 });
+        VFX.shaft(135, 120, 100, 170, 470, '#ffd99a', 0.16 * st._doors, t, 7);
+        VFX.fog(t, 250, 340, '#ffd0a0', 0.16 * st._doors, 2);
+        VFX.dust(t, 18, 98, 100, 172, 330, '#fff2d0', 0.6 * st._doors, 9);
+      }
+    }
+    if (st.stop) { const on = st._stopT < 0.6 ? (Math.floor(st._stopT * 10) % 2) : 1; D.glow(174, 148, 26, '#ff3a3a', 0.6 * on); D.glow(135, 88, 34, '#ff3a3a', 0.35 * on); }
     if (st.pov && st.phone && st.phone !== 'off') D.glow(135, 432, 110, '#7fb8ff', 0.45);
     if (st.girl === 'sit') D.glow(218, 250, 40, '#9fc8ff', 0.25);
     // depth: glowing tubes with floor reflections, light shafts, dust in the air, low fog when it turns strange
@@ -363,6 +412,13 @@ function cuBg(kind, st, t) {
   if (kind === 'office') {
     D.vgrad(0, 0, W, H, '#2e2a48', '#1a1828');
     for (let i = 0; i < 12; i++) { const x = rnd01(i * 3) * W, y = 40 + rnd01(i * 7) * 220, r = 8 + rnd01(i) * 12; D.glow(x, y, r, rnd01(i * 11) > 0.5 ? '#ffd27a' : '#7fa6ff', 0.35); }
+  } else if (kind === 'center') {
+    // the train doorway with the golden Center platform behind
+    D.vgrad(0, 0, W, H, '#93a2a8', '#4a5458');
+    D.rect(30, 20, 210, 470, '#97a3a8', { r: 4 }); D.vgrad(40, 30, 190, 300, '#ffe7b4', '#f2b277'); D.vgrad(40, 330, 190, 160, '#e6a46a', '#a8684a');
+    D.rect(80, 120, 110, 26, '#2e5a48', { r: 3 }); D.text('CENTER', 135, 134, '#fff6dc', 13);
+    D.box(40, 326, 190, 4, '#fff0b0');
+    if (st.mother) motherBody(190, 190, t, 'wait', 2.2);
   } else if (kind === 'station') {
     D.vgrad(0, 0, W, H, '#3a4458', '#1e2230'); D.box(0, 40, W, 4, '#4a5868');
   } else {
@@ -385,7 +441,7 @@ const CU = (kind, fn, bgKind) => ({
     // smooth blink: lids close and open over ~0.18 s every few seconds
     const bt = (t + (kind === 'girl' ? 1.3 : kind === 'you' ? 0.6 : 0)) % 3.7, blink = bt < 0.18 ? Math.sin(Math.PI * bt / 0.18) : 0;
     const bgk = st.bg || bgKind;
-    RIM = kind === 'elias' ? { col: '#ffcf8a', dx: 3, dy: 0, a: 0.75 } : st.red ? { col: '#ff5a5a', dx: -3, dy: 0, a: 0.8 } : bgk === 'station' ? { col: '#bfe8ff', dx: -3, dy: 0, a: 0.6 } : { col: '#cfe6ff', dx: -3, dy: 0, a: 0.6 };
+    RIM = bgk === 'center' ? { col: '#ffd08a', dx: 3, dy: 0, a: 0.8 } : kind === 'elias' ? { col: '#ffcf8a', dx: 3, dy: 0, a: 0.75 } : st.red ? { col: '#ff5a5a', dx: -3, dy: 0, a: 0.8 } : bgk === 'station' ? { col: '#bfe8ff', dx: -3, dy: 0, a: 0.6 } : { col: '#cfe6ff', dx: -3, dy: 0, a: 0.6 };
     VIS = (st._vis && st._vis[kind]) || 'M';
     fn(st, st._talk[kind] || 0, blink, t);
   },
@@ -394,6 +450,7 @@ const CU = (kind, fn, bgKind) => ({
     VFX.bokeh(t, 6, kind === 'elias' ? '#ffd27a' : st.red ? '#ff6a6a' : '#cfe6ff', 0.12, kind.length);
     VFX.dust(t, 24, 0, 0, W, H, '#ffffff', 0.35, 7);
     if (kind === 'elias') { D.dark('#6a5a90', 0.25); D.glow(40, 330, 240, '#ffc27a', 0.35); D.glow(250, 160, 200, '#7e98ff', 0.3); return; }
+    if (bgk === 'center') { D.dark('#a07a60', 0.25); D.glow(135, 120, 280, '#ffd08a', 0.45); D.glow(250, 300, 200, '#ffb070', 0.3); return; }
     if (kind === 'girl') { const on = noise1(t * 5, 3) > 0.5 ? 0.6 : 1; D.dark('#50608a', 0.45 * (1.4 - on * 0.4)); D.glow(135, 60, 260, '#e0f0ff', 0.3 * on); D.glow(270, 260, 160, '#6fb6ff', 0.3); return; }
     if (bgk === 'station') { D.dark('#5a6290', 0.35); D.glow(135, 40, 260, '#cfeeff', 0.3); if (st.face === 'angry') D.glow(260, 300, 200, '#ff4a4a', 0.35); return; }
     D.dark('#7080a8', 0.3); D.glow(135, 0, 300, '#eaf6ff', 0.3 * flick(t, st.flicker)); D.glow(20, 320, 180, '#7fb8ff', 0.25);
@@ -402,5 +459,39 @@ const CU = (kind, fn, bgKind) => ({
 const ELIAS_CU = CU('elias', cuElias, 'office');
 const YOU_CU = CU('you', cuYou, 'train');
 const GIRL_CU = CU('girl', cuGirl, 'train');
+// ───────── the charm: you hold the one-eyed rabbit (POV) ─────────
+const RABBIT = {
+  draw(st, t) {
+    D.vgrad(0, 0, W, H, '#5a6a74', '#262c36');
+    D.rect(-4, 60, W + 8, 170, '#141a28', { r: 0 });
+    if (st.moving) for (let i = 0; i < 4; i++) D.glow(W - ((t * 300 + i * 160) % (W + 200)), 140, 34, '#ffd99a', 0.5);
+    D.box(0, 230, W, 140, '#2d6f8c'); D.box(0, 370, W, 110, '#3a4148');
+    D.bg = false;
+    const c = D.ctx, y = Math.sin(t * 1.6) * 2;
+    // sleeves + hands cupping the plushie
+    D.shape([[-20, 480], [-10, 380], [40, 352 + y], [70, 380 + y], [40, 480]], K.hood); D.cel([[-20, 480], [-10, 380], [40, 352 + y], [70, 380 + y], [40, 480]], K.hoodS, 6, 4);
+    D.shape([[290, 480], [280, 380], [230, 352 + y], [200, 380 + y], [230, 480]], K.hood); D.cel([[290, 480], [280, 380], [230, 352 + y], [200, 380 + y], [230, 480]], K.hoodS, -6, 4);
+    c.save(); c.translate(135, 300 + y); c.scale(1.6, 1.6); c.translate(-135, -424);
+    RIM = { col: '#ffd08a', dx: 3, dy: 0, a: 0.7 };
+    // body under the head
+    D.shape(ellP(135, 462, 30, 26, 20), '#d6d0c6'); D.cel(ellP(135, 462, 30, 26, 20), '#a9a39a', -5, -4);
+    plushie(t);
+    c.restore();
+    const hl = [[56, 408 + y], [92, 372 + y], [112, 384 + y], [104, 424 + y], [70, 440 + y]];
+    const hr = [[214, 408 + y], [178, 372 + y], [158, 384 + y], [166, 424 + y], [200, 440 + y]];
+    for (const h of [hl, hr]) { D.shape(h, K.skin); D.cel(h, K.skinS, 0, 6); }
+    // still wet: drops roll off and fall
+    for (let i = 0; i < 4; i++) { const ph = (t * 0.7 + i * 0.29) % 1, x = [104, 168, 128, 150][i]; D.shape([[x, 380 + ph * 100], [x + 2, 386 + ph * 100], [x, 389 + ph * 100], [x - 2, 386 + ph * 100]], K.water, { lw: 0.5 }); }
+    D.bg = true;
+  },
+  light(st, t) {
+    D.dark('#6a6a90', 0.3);
+    D.glow(135, 260, 150, '#ffd08a', 0.35 + 0.08 * Math.sin(t * 2));
+    D.glow(135, 0, 300, '#eaf6ff', 0.25);
+    VFX.bokeh(t, 7, '#ffe2b0', 0.16, 4);
+    VFX.dust(t, 22, 0, 0, W, H, '#fff2d0', 0.45, 3);
+    if (st.glint) { const k = clamp(1 - Math.abs(st._beatT - 1.2) / 0.5); D.glow(111, 292, 22, '#ffffff', 0.9 * k); }
+  },
+};
 const BLACK = { draw() { D.box(0, 0, W, H, '#000'); }, light() {} };
-const SETS = { train: TRAIN, tunnel: TUNNEL, room: ROOM, phone: PHONE, office: OFFICE, station: STATION, eliasCU: ELIAS_CU, youCU: YOU_CU, girlCU: GIRL_CU, black: BLACK, title: BLACK, choice: BLACK };
+const SETS = { train: TRAIN, tunnel: TUNNEL, room: ROOM, phone: PHONE, office: OFFICE, station: STATION, eliasCU: ELIAS_CU, youCU: YOU_CU, girlCU: GIRL_CU, rabbit: RABBIT, black: BLACK, title: BLACK, choice: BLACK };

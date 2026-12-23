@@ -42,6 +42,7 @@ function stateAt(t, beat) {
   const target = st.doors ? 1 : 0, from = d.prev ? 1 : 0;
   st._doors = d.v === undefined ? 0 : (from === target ? target : lerp(from, target, ease.io(clamp(d.since / ANIM.doors))));
   st._girlT = valAt('girl', t).since;
+  st._momT = valAt('mother', t).since; st._centerT = valAt('center', t).since; st._stopT = valAt('stop', t).since;
   // train lights: 'off' is a blackout; after 'on' the tubes stay dead ~2.3 s, stutter, then catch
   { const L = valAt('lights', t); st._dark = 0;
     if (L.v === 'off') st._dark = 1;

@@ -1,7 +1,7 @@
 // Full-resolution UI: object tags, punchy captions, wallet HUD, title cards, the end choice.
 'use strict';
 const PX = '"MontBlack"', CAP = '"MontBlack"', HAND = '"Hand"';
-const SPK = { nar: '#ffd23c', you: '#ff9a4a', elias: '#8fd8ff', girl: '#c9e3ff', ann: '#ff6b6b' };
+const SPK = { nar: '#ffd23c', you: '#ff9a4a', elias: '#8fd8ff', girl: '#c9e3ff', ann: '#ff6b6b', mom: '#ffc9a0' };
 
 function txt(ctx, s, x, y, { font = `40px ${PX}`, fill = '#fff', stroke = null, sw = 0, align = 'center', base = 'middle' } = {}) {
   ctx.font = font; ctx.textAlign = align; ctx.textBaseline = base;
@@ -81,26 +81,28 @@ const UI = {
     ctx.restore();
     // speaker tag for dialogue (not the narrator)
     if (l.who !== 'nar') {
-      const name = { you: 'YOU', elias: 'ELIAS', girl: '???', ann: 'ANNOUNCEMENT' }[l.who];
+      const name = { you: 'YOU', elias: 'ELIAS', girl: '???', ann: 'ANNOUNCEMENT', mom: 'THE WOMAN' }[l.who];
       txt(ctx, name, OW / 2, y - 92, { font: `34px ${PX}`, fill: SPK[l.who], stroke: '#0a0a12', sw: 10 });
     }
   },
 
   // ── wallet HUD (you are the player; money is the score)
   hud(ctx, t, beat) {
-    const first = TL.beats.find((b) => b.set === 'room');
-    if (!first || t < first.start || ['title', 'choice', 'phone', 'black'].includes(beat.set)) return;
-    const cash = TL.beats.find((b) => b.state.phone === 'cash');
-    let v = 12.4;
-    if (cash && t > cash.start + 0.2) v = 12.4 + 6000 * ease.out(clamp((t - cash.start - 0.2) / 1.4));
+    const M = TL.meta || {};
+    const first = TL.beats.find((b) => b.set === (M.hudFrom || 'room'));
+    if (!first || t < first.start || ['title', 'choice', 'phone', 'black', 'rabbit'].includes(beat.set)) return;
+    const cash = TL.beats.find((b) => b.state.phone === 'cash' || b.state.cash);
+    const w0 = M.wallet ?? 12.4;
+    let v = w0;
+    if (cash && t > cash.start + 0.2) v = w0 + (M.pay ?? 6000) * ease.out(clamp((t - cash.start - 0.2) / 1.4));
     const s = v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const x = 54, y = 120;
     ctx.fillStyle = 'rgba(16,14,30,0.78)'; roundRect(ctx, x, y, 430, 86, 20); ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = '#ffd23c'; ctx.stroke();
     txt(ctx, 'WALLET', x + 28, y + 26, { font: `22px ${PX}`, fill: '#a8a8c0', align: 'left' });
     const flash = cash && t > cash.start + 0.2 && t < cash.start + 2 ? '#ffd23c' : '#ffffff';
     txt(ctx, `$${s}`, x + 28, y + 62, { font: `32px ${PX}`, fill: flash, align: 'left' });
-    txt(ctx, 'MISSION 001', OW - 54, y + 26, { font: `22px ${PX}`, fill: '#a8a8c0', align: 'right' });
-    txt(ctx, 'QUALITY INSPECTION', OW - 54, y + 62, { font: `22px ${PX}`, fill: '#ffffff', align: 'right' });
+    txt(ctx, M.mission || 'MISSION 001', OW - 54, y + 26, { font: `22px ${PX}`, fill: '#a8a8c0', align: 'right' });
+    txt(ctx, M.hudName || 'QUALITY INSPECTION', OW - 54, y + 62, { font: `22px ${PX}`, fill: '#ffffff', align: 'right' });
   },
 
   blackText(ctx, st, bt, beat) {
@@ -127,14 +129,16 @@ const UI = {
     ctx.save(); ctx.globalAlpha = k;
     if (st.end) {
       txt(ctx, 'END OF', OW / 2, 700, { font: `48px ${PX}`, fill: '#a8a8c0' });
-      txt(ctx, 'MISSION 001', OW / 2, 800, { font: `72px ${PX}`, fill: '#ffffff', stroke: '#c81e2a', sw: 10 });
+      const M = TL.meta || {};
+      txt(ctx, M.mission || 'MISSION 001', OW / 2, 800, { font: `72px ${PX}`, fill: '#ffffff', stroke: '#c81e2a', sw: 10 });
       txt(ctx, 'NEXT STOP: ???', OW / 2, 960, { font: `36px ${PX}`, fill: '#ff6b6b' });
-      txt(ctx, 'FOLLOW FOR MISSION 002', OW / 2, 1120, { font: `30px ${PX}`, fill: '#ffd23c' });
+      txt(ctx, `FOLLOW FOR ${M.next || 'MISSION 002'}`, OW / 2, 1120, { font: `30px ${PX}`, fill: '#ffd23c' });
     } else {
       txt(ctx, 'THE LAST', OW / 2 + jit, 700, { font: `96px ${PX}`, fill: '#ffffff', stroke: '#c81e2a', sw: 14 });
       txt(ctx, 'TRAIN', OW / 2 - jit, 840, { font: `150px ${PX}`, fill: '#ffffff', stroke: '#c81e2a', sw: 16 });
-      txt(ctx, 'MISSION 001', OW / 2, 1010, { font: `40px ${PX}`, fill: '#ffd23c' });
-      txt(ctx, 'THE QUALITY INSPECTION', OW / 2, 1080, { font: `34px ${PX}`, fill: '#e8e8f0' });
+      const M = TL.meta || {};
+      txt(ctx, M.mission || 'MISSION 001', OW / 2, 1010, { font: `40px ${PX}`, fill: '#ffd23c' });
+      txt(ctx, M.name || 'THE QUALITY INSPECTION', OW / 2, 1080, { font: `34px ${PX}`, fill: '#e8e8f0' });
     }
     ctx.restore();
   },
@@ -144,8 +148,9 @@ const UI = {
     const k = ease.back(clamp(bt / 0.35));
     txt(ctx, 'WHAT WOULD', OW / 2, 330, { font: `${Math.round(64 * k)}px ${PX}`, fill: '#ffffff', stroke: '#000', sw: 10 });
     txt(ctx, 'YOU DO?', OW / 2, 430, { font: `${Math.round(80 * k)}px ${PX}`, fill: '#ffd23c', stroke: '#000', sw: 10 });
-    txt(ctx, 'THE NEXT STATION IS COMING UP.', OW / 2, 540, { font: `26px ${PX}`, fill: '#c9e3ff' });
-    const opts = [
+    const C = (TL.meta || {}).choice || {};
+    txt(ctx, C.sub || 'THE NEXT STATION IS COMING UP.', OW / 2, 540, { font: `26px ${PX}`, fill: '#c9e3ff' });
+    const opts = C.opts || [
       ['A', 'PRESS THE BUTTON', '#ff8a8a'],
       ['B', "DON'T PRESS IT", '#8fd8ff'],
     ];
@@ -164,7 +169,7 @@ const UI = {
     if (bt > 2.2) {
       const blink = Math.floor(bt * 3) % 2;
       txt(ctx, 'COMMENT A OR B', OW / 2, 1360 + 0, { font: `40px ${PX}`, fill: blink ? '#ffffff' : '#ffd23c', stroke: '#000', sw: 8 });
-      txt(ctx, 'THE MOST VOTED CHOICE HAPPENS IN MISSION 002', OW / 2, 1440, { font: `20px ${PX}`, fill: '#a8a8c0' });
+      txt(ctx, `THE MOST VOTED CHOICE HAPPENS IN ${(TL.meta || {}).next || 'MISSION 002'}`, OW / 2, 1440, { font: `20px ${PX}`, fill: '#a8a8c0' });
     }
   },
 };

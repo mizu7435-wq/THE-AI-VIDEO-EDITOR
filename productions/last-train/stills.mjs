@@ -1,11 +1,12 @@
-// node stills.mjs t1,t2,... [--scratch] → out/stills/*.jpg  (quick visual check)
+// node stills.mjs t1,t2,... [episodes/epNN.mjs] [--scratch] → out/stills/*.jpg  (quick visual check)
 import fs from 'node:fs'; import path from 'node:path'; import { pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module'; import { execFileSync } from 'node:child_process';
 const require = createRequire(import.meta.url);
 let pw; try { pw = require('playwright'); } catch { pw = require(path.join(execFileSync('npm', ['root', '-g']).toString().trim(), 'playwright')); }
 const { chromium } = pw;
 import { build, lineJobs } from './lib/timeline.mjs';
-const ep = await import(pathToFileURL(path.resolve('episodes/ep01.mjs')).href);
+const epArg = process.argv.slice(3).find((a) => !a.startsWith('--')) || 'episodes/ep01.mjs';
+const ep = await import(pathToFileURL(path.resolve(epArg)).href);
 const jobs = lineJobs(ep, path.resolve('cache/voice'));
 const tl = build(ep, jobs, { scratch: process.argv.includes('--scratch') });
 fs.mkdirSync('out/stills', { recursive: true });

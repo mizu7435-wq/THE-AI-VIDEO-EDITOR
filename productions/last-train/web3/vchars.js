@@ -261,18 +261,7 @@ function cuGirl_(st, talk, blink, t) {
   // the rabbit plushie: grubby white, one button eye, the other torn out with a loose thread
   const bob = Math.sin(t * 1.7 + 3) * 0.8;
   c.save(); c.translate(0, bob);
-  const earL = [[112, 400], [100, 350], [104, 330], [116, 336], [122, 396]], earR = [[150, 398], [160, 344], [170, 332], [176, 344], [160, 402]];
-  for (const e of [earL, earR]) { D.shape(e, '#d9d4cc'); D.cel(e, '#a9a39a', -4, -3); }
-  D.fill([[108, 390], [104, 352], [110, 344], [116, 390]], '#e8b9b9'); D.fill([[154, 392], [162, 352], [168, 346], [160, 394]], '#e8b9b9');
-  const head = ellP(135, 424, 34, 30, 24);
-  D.shape(head, '#ddd8d0'); D.cel(head, '#a9a39a', -6, -5); D.rim(head, RIM.col, RIM.dx, 0, RIM.a * 0.6);
-  D.ell(120, 420, 4.2, 4.6, '#16121c', { line: false, n: 16 }); D.ell(118.8, 418.6, 1.2, 1.2, '#ffffff', { line: false });
-  D.ell(150, 420, 5, 5.5, '#2a1f24', { line: false, n: 16 });            // the torn socket
-  D.ink([[146, 415], [154, 425]], 0.8, '#5a4a50'); D.ink([[154, 415], [146, 425]], 0.8, '#5a4a50');
-  const sw = Math.sin(t * 1.4) * 2;
-  D.ink([[151, 424], [153 + sw * 0.5, 434], [150 + sw, 444]], 0.9, '#3a2e34');  // a dangling thread
-  D.ell(135, 432, 3, 2.2, '#d98a98', { lw: 0.6 }); D.ink([[135, 434], [135, 438], [131, 440]], 0.7, '#6a5050'); D.ink([[135, 438], [139, 440]], 0.7, '#6a5050');
-  D.ink([[112, 438], [118, 446]], 0.7, '#8a8278'); // a stitched seam
+  plushie(t);
   c.restore();
   D.ell(104, 446 + bob, 11, 9, K.gSkin, { n: 16 }); D.ell(166, 446 + bob, 11, 9, K.gSkin, { n: 16 });
   c.restore();
@@ -294,6 +283,23 @@ function cuGirl_(st, talk, blink, t) {
   for (const [x, s2] of [[82, -1], [188, 1]]) { D.shape([[x, 196], [x + s2 * 12, 186], [x + s2 * 12, 206]], '#b8324a'); D.shape([[x, 196], [x - s2 * 4, 186], [x - s2 * 4, 206]], '#b8324a'); }
   for (let i = 0; i < 5; i++) { const ph = (t * 0.5 + i * 0.37) % 1; const x = [92, 178, 124, 160, 104][i], y0 = [240, 236, 262, 250, 300][i]; D.shape([[x, y0 + ph * 60], [x + 2, y0 + 4 + ph * 60], [x, y0 + 6 + ph * 60], [x - 2, y0 + 4 + ph * 60]], K.water, { lw: 0.6 }); }
   c.restore();
+}
+
+// the one-eyed rabbit plushie (head centre 135,424 in close-up units): grubby white, one button eye,
+// the other torn out with a dangling thread. Shared by the girl's close-up and the charm shot.
+function plushie(t) {
+  const earL = [[112, 400], [100, 350], [104, 330], [116, 336], [122, 396]], earR = [[150, 398], [160, 344], [170, 332], [176, 344], [160, 402]];
+  for (const e of [earL, earR]) { D.shape(e, '#d9d4cc'); D.cel(e, '#a9a39a', -4, -3); }
+  D.fill([[108, 390], [104, 352], [110, 344], [116, 390]], '#e8b9b9'); D.fill([[154, 392], [162, 352], [168, 346], [160, 394]], '#e8b9b9');
+  const head = ellP(135, 424, 34, 30, 24);
+  D.shape(head, '#ddd8d0'); D.cel(head, '#a9a39a', -6, -5); D.rim(head, RIM.col, RIM.dx, 0, RIM.a * 0.6);
+  D.ell(120, 420, 4.2, 4.6, '#16121c', { line: false, n: 16 }); D.ell(118.8, 418.6, 1.2, 1.2, '#ffffff', { line: false });
+  D.ell(150, 420, 5, 5.5, '#2a1f24', { line: false, n: 16 });            // the torn socket
+  D.ink([[146, 415], [154, 425]], 0.8, '#5a4a50'); D.ink([[154, 415], [146, 425]], 0.8, '#5a4a50');
+  const sw = Math.sin(t * 1.4) * 2;
+  D.ink([[151, 424], [153 + sw * 0.5, 434], [150 + sw, 444]], 0.9, '#3a2e34');  // a dangling thread
+  D.ell(135, 432, 3, 2.2, '#d98a98', { lw: 0.6 }); D.ink([[135, 434], [135, 438], [131, 440]], 0.7, '#6a5050'); D.ink([[135, 438], [139, 440]], 0.7, '#6a5050');
+  D.ink([[112, 438], [118, 446]], 0.7, '#8a8278'); // a stitched seam
 }
 
 // ───────── wide-shot bodies (x = centre, y = top of head) ─────────
@@ -388,4 +394,45 @@ function eliasDeskBody_(x, y, t, talk, blink, st) {
   else { D.ink([[x - 10, y + 30], [x - 6, y + 28.5], [x - 3, y + 30]], 1.0); D.ink([[x + 3, y + 30], [x + 6, y + 28.5], [x + 10, y + 30]], 1.0); D.ell(x - 6, y + 31, 1.4, 1.2, K.eEye, { line: false }); D.ell(x + 6, y + 31, 1.4, 1.2, K.eEye, { line: false }); }
   if (talk > 0.12 && VIS !== 'M') { const h = 0.8 + 2.6 * clamp(talk), w = VIS === 'O' ? 1.8 : 3; D.shape([[x - w, y + 40], [x + w, y + 40], [x + w * 0.6, y + 40 + h], [x - w * 0.6, y + 40 + h]], '#5a2030', { lw: 0.5 }); }
   else D.ink([[x - 4, y + 40], [x, y + 41.5], [x + 4, y + 39.5]], 0.8);
+}
+
+// the woman waiting on the platform: an adult, long dark hair, an old-fashioned pale dress, an open umbrella
+// x = centre, y = top of head, sc = scale (1 ≈ adult seen at the far end of the platform)
+function motherBody(x, y, t, pose = 'wait', sc = 1) { const _bg = D.bg; D.bg = false; try { motherBody_(x, y, t, pose, sc); } finally { D.bg = _bg; } }
+function motherBody_(x, y, t, pose, sc) {
+  const c = D.ctx; c.save(); c.translate(x, y); c.scale(sc, sc);
+  const sw = Math.sin(t * 1.1) * 0.6;
+  // dress: long, flared, pale blue-grey with a darker hem
+  const dress = [[-7, 18], [7, 18], [10, 40], [15, 70], [-15, 70], [-10, 40]];
+  D.shape(dress, '#b9c4d6', { lw: 0.6 }); D.cel(dress, '#8996ad', -3, -1);
+  D.shape([[-15, 66], [15, 66], [15.5, 70], [-15.5, 70]], '#7d88a0', { lw: 0.4, smooth: false });
+  D.ell(-4, 71.5, 2.6, 1.4, '#3a2e34', { lw: 0.4 }); D.ell(4, 71.5, 2.6, 1.4, '#3a2e34', { lw: 0.4 });
+  // long hair down her back, behind the shoulders
+  D.shape([[-7, 2], [7, 2], [9, 14], [8, 34], [-8, 34], [-9, 14]], '#2a2230', { lw: 0.6 });
+  // arms
+  if (pose === 'hug') {
+    D.shape([[-8, 19], [-5, 19], [-2, 34], [-6, 36]], '#b9c4d6', { lw: 0.5 }); D.shape([[8, 19], [5, 19], [3, 34], [7, 36]], '#b9c4d6', { lw: 0.5 });
+  } else if (pose === 'wave') {
+    const wv = Math.sin(t * 7) * 2.5;
+    D.shape([[-8, 19], [-5, 19], [-6, 38], [-9, 38]], '#b9c4d6', { lw: 0.5 }); D.ell(-7.5, 39.5, 1.6, 1.8, '#efe0d6', { lw: 0.4 });
+    D.shape([[8, 19], [5, 20], [9 + wv, 6], [12 + wv, 7]], '#b9c4d6', { lw: 0.5 }); D.ell(11 + wv, 4.5, 1.7, 1.9, '#efe0d6', { lw: 0.4 });
+  } else {
+    D.shape([[-8, 19], [-5, 19], [-6, 38], [-9, 38]], '#b9c4d6', { lw: 0.5 }); D.ell(-7.5, 39.5, 1.6, 1.8, '#efe0d6', { lw: 0.4 });
+    D.shape([[8, 19], [5, 19], [4, 30], [7, 31]], '#b9c4d6', { lw: 0.5 });
+  }
+  // head + face
+  D.shape([[-3, 13], [3, 13], [3, 19], [-3, 19]], '#d8c4ba', { lw: 0.4, smooth: false });
+  D.ell(0, 8, 5.6, 6.6, '#efe0d6', { lw: 0.6 });
+  D.shape([[-6.5, 8], [-5.5, 1], [0, -1.5], [5.5, 1], [6.5, 8], [4, 4], [0, 3], [-4, 4]], '#2a2230', { lw: 0.5 });
+  D.ell(-2.2, 9, 0.9, 1.1, '#2a2440', { line: false }); D.ell(2.2, 9, 0.9, 1.1, '#2a2440', { line: false });
+  D.ink([[-1.5, 12.6], [0, 13.2], [1.5, 12.6]], 0.45, '#8a4a50');
+  D.light(ellP(-2.8, 11.2, 1.3, 0.6, 10), '#ff9aa0', 0.3); D.light(ellP(2.8, 11.2, 1.3, 0.6, 10), '#ff9aa0', 0.3);
+  // the umbrella: held over her even though it isn't raining
+  if (pose !== 'hug') {
+    const ux = 7, uy = -6 + sw;
+    D.ink([[7, 30], [ux + 1, uy]], 0.8, '#3a2a20');
+    const can = [[ux - 18, uy + 4], [ux - 12, uy - 6], [ux + 1, uy - 10], [ux + 14, uy - 6], [ux + 20, uy + 4], [ux + 13, uy + 1.5], [ux + 7, uy + 4], [ux + 1, uy + 1.5], [ux - 5, uy + 4], [ux - 11, uy + 1.5]];
+    D.shape(can, '#7a1f2c', { lw: 0.6 }); D.cel(can, '#4e1019', 4, 1);
+  }
+  c.restore();
 }
