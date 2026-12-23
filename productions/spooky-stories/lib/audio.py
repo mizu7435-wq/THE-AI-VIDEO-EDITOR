@@ -3,6 +3,7 @@
 One 100 bpm grid; every line's `mood` switches layers on and off, so the music follows the story.
 """
 import json
+import subprocess
 import sys
 import zlib
 
@@ -87,6 +88,18 @@ def horn():
     return norm(fade(x, 0.18, 0.7), 0.75)
 
 
+def sob():
+    # a thin voice far away: falling notes broken by short breaths
+    d, out = 6.5, []
+    for at, f, n in ((0.2, 520, 3), (2.4, 560, 4), (4.9, 500, 3)):
+        for k in range(n):
+            t = tt(0.34)
+            p = np.cumsum(f * (1 - 0.07 * k) * (1 - 0.22 * t / 0.34) * (1 + 0.02 * np.sin(TAU * 7 * t))) / SR
+            v = filt((p % 1) * 2 - 1, 500, 1300) + 0.25 * filt(noise(0.34, k), 1200, 3500)
+            out.append((at + k * 0.4, fade(v, 0.05, 0.2) * (1 - 0.15 * k)))
+    return norm(join(d, *out), 0.3)
+
+
 FX = {
     "boom": lambda: norm(join(2.6, (0, kick(2.4, 80, 26, 1.2)), (0, filt(noise(1.2, 1), hi=240) * np.exp(-tt(1.2) * 4))), 0.95),
     "hit": lambda: norm(join(0.9, (0, kick(0.6, 170, 45)), (0, filt(noise(0.2, 2), 500, 4000) * np.exp(-tt(0.2) * 25))), 0.75),
@@ -107,6 +120,12 @@ FX = {
     "metal": lambda: norm(sum(np.sin(TAU * f * (1 + 0.03 * np.sin(TAU * 0.8 * tt(2.2))) * tt(2.2)) * np.exp(-tt(2.2) * k) for f, k in [(311, 1.8), (497, 2.2), (742, 3), (1190, 4)]), 0.42),
     "riser": lambda: norm(swell(2.6, 200, 5000, lambda u: u ** 2.2, 14) + np.sin(TAU * np.cumsum(60 + 160 * (tt(2.6) / 2.6) ** 2) / SR) * (tt(2.6) / 2.6) ** 2 * 0.3, 0.6),
     "paper": lambda: norm(swell(0.55, 1800, 8000, lambda u: np.sin(np.pi * u) * (0.6 + 0.4 * np.sin(u * 40)), 15), 0.3),
+    "crickets": lambda: join(7.5, *[(0.5 + k * 0.72 + 0.1 * (k % 3), join(0.4, *[(j * 0.055, fade(np.sin(TAU * (4100 + 90 * (k % 2)) * tt(0.035)), 0.008, 0.02) * 0.09) for j in range(6)])) for k in range(9)]),
+    "softsteps": lambda: join(6.5, *[(0.3 + k * 0.62, filt(noise(0.14, k), 120, 900) * np.exp(-tt(0.14) * 28) * 0.8) for k in range(10)]),
+    "sob": sob,
+    "scare": lambda: norm(join(4.2, (0, kick(2.6, 75, 24, 1.3)), (0, filt(noise(0.5, 31), 300, 5000) * np.exp(-tt(0.5) * 9) * 0.8),
+                               (0, sum(saw(hz(m) * (1 + 0.012 * np.sin(TAU * (5 + i) * tt(4))), 4) for i, m in enumerate((74, 75, 80, 81, 87, 88))) / 6 * np.minimum(1, tt(4) * 40) * np.exp(-tt(4) * 1.1))), 1.0),
+    "blowout": lambda: norm(swell(0.9, 200, 2500, lambda u: np.minimum(1, u * 9) * (1 - u) ** 2, 33), 0.5),
     "ignite": lambda: norm(join(3.0, (0.3, swell(1.2, 200, 3500, lambda u: np.minimum(1, u * 6) * (1 - u) ** 1.5, 16)), (0.35, bell(62, 2.6, 0.5)), (0.35, bell(69, 2.6, 0.4)), (0.35, kick(0.9, 90, 38, 0.7))), 0.75),
 }
 
@@ -120,6 +139,11 @@ MOOD = {
     "creep":  (0.9, 0.0, 0.35, 0.4, 0.8, 0.12, 420),
     "chase":  (0.7, 1.1, 1.0, 0.5, 0.0, 0.60, 1300),
     "climax": (0.9, 1.3, 1.2, 0.9, 0.0, 0.85, 1700),
+    "still":  (0.35, 0.0, 0.0, 0.15, 0.5, 0.06, 420),
+    "uneasy": (0.8, 0.0, 0.0, 0.35, 0.2, 0.06, 400),
+    "near":   (1.2, 0.0, 0.0, 0.7, 0.0, 0.03, 360),
+    "reveal": (1.2, 0.0, 0.0, 1.4, 0.0, 0.0, 900),
+    "silence": (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 400),
     "end":    (0.8, 0.0, 0.0, 0.8, 1.0, 0.45, 600),
 }
 CHORDS = [(38, 45, 53), (34, 41, 50), (43, 50, 58), (33, 45, 52)]  # Dm Bb Gm A5
@@ -150,7 +174,7 @@ def score(tl, n):
         for o, g in ((0, 0.8), (beat * 0.5, 0.5), (beat * 2, 0.7), (beat * 2.5, 0.45)):
             add("heart", t0 + o, kick(0.32, 85, 38, g))
         for k in (0, 2):
-            add("bells", t0 + k * beat, bell(TUNE[(b * 2 + k // 2) % 8], 2.6, 0.11))
+            add("bells", t0 + k * beat, bell(tl.get("style", {}).get("tune", TUNE)[(b * 2 + k // 2) % 8], 2.6, 0.11))
     out = np.zeros(n)
     k = np.ones(int(0.25 * SR)) / int(0.25 * SR)
     idx = [(int(m["start"] * SR), int(m["end"] * SR), MOOD[m["mood"]]) for m in tl["moods"]]
@@ -180,21 +204,26 @@ def main():
     n = int(tl["duration"] * SR)
     voice, fx = np.zeros(n), np.zeros(n)
     for w in tl["wavs"]:
-        a, sr = sf.read(w["wav"])
+        path = w["wav"]
+        if w.get("fx") == "low":   # same length, deeper and closer: something else is speaking
+            path = path[:-4] + "-low.wav"
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", w["wav"], "-af", "asetrate=24000*0.84,aresample=24000,atempo=1.190476", path], check=True)
+        a, sr = sf.read(path)
         a = np.interp(np.arange(0, len(a) / sr, 1 / SR), np.arange(len(a)) / sr, a)
         a *= 0.11 / (np.sqrt(np.mean(a[np.abs(a) > 0.01] ** 2)) + 1e-6)   # every line equally loud
         i = int(w["start"] * SR)
         m = min(len(a), n - i)
         voice[i:i + m] += a[:m]
     cache = {}
-    cues = tl["sfx"] + [{"name": "whoosh", "t": s["start"] - 0.25, "g": 0.35} for s in tl["shots"][1:]]
+    soft = tl.get("style", {}).get("whoosh", 0.35)
+    cues = tl["sfx"] + [{"name": "whoosh", "t": s["start"] - 0.25, "g": soft} for s in tl["shots"][1:] if soft]
     for c in cues:
         x = cache.setdefault(c["name"], None)
         if x is None:
             x = cache[c["name"]] = FX[c["name"]]()
         i = max(0, int(c["t"] * SR))
         m = min(len(x), n - i)
-        fx[i:i + m] += x[:m] * c.get("g", 1) * 0.5
+        fx[i:i + m] += x[:m] * c.get("g", 2.4 if c["name"] == "scare" else 1) * 0.5
     voice = filt(voice, lo=75)
     env = fftconvolve(np.abs(voice), np.ones(int(0.18 * SR)) / int(0.18 * SR), "same")
     duck = 1 - 0.5 * np.clip(env / 0.05, 0, 1)

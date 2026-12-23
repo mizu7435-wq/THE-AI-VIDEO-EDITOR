@@ -16,7 +16,7 @@ void main(){float a=L(vec2(-2,-2)),b=L(vec2(0,-2)),c=L(vec2(2,-2)),d=L(vec2(-2,0
 vec2 q=vec2(c+2.*e+h-a-2.*d-f,f+2.*g+h-a-2.*b-c)*.25;o=vec4(q.x*q.x-q.y*q.y,2.*q.x*q.y,length(q),1.);}`;
 
 const STROKE_V = HEAD + NOISE + `
-uniform sampler2D G,P,T;uniform vec2 grid,size;uniform float time,seed,detail,rate,trans;
+uniform sampler2D G,P,T;uniform vec2 grid,size;uniform float time,seed,detail,rate,trans,calm;
 uniform vec4 flow;           // direction, turbulence, noise scale, drift px
 uniform vec4 swirl[6];       // x, y, strength, radius
 out vec2 q;out vec3 col;out float sd;
@@ -39,13 +39,13 @@ void main(){
  bool nw=trans>=1.||trans*1.5>far*.6+sd*.75;
  float lod=log2(size.y/3.);
  col=nw?textureLod(G,u0,lod).rgb:textureLod(P,u0,lod).rgb;
- float busy=trans<1.?1.+.5*sin(trans*3.1416):1.;
+ float busy=trans<1.?1.+(.5-.35*calm)*sin(trans*3.1416):1.;
  float grow=smoothstep(0.,.18,ph)*smoothstep(1.,.8,ph);
  float len=size.x*(.65+.7*h11(sd*91.))*(.35+.65*grow)*busy*mix(1.,.6,smoothstep(.02,.2,e)),wid=size.y*(.7+.6*h11(sd*37.))*grow*busy;
  float lum=dot(col,vec3(.3,.55,.15));
  float r1=h11(sd*311.)-.5,r2=h11(sd*173.)-.5,r3=h11(sd*57.);
- col*=1.+r1*.42;col+=vec3(r2*.10,-r2*.02,-r2*.11)*(.25+lum);
- if(r3>.93&&detail==0.)col=mix(col,col.brg*1.3+.03,.35);  // stray complementary fleck
+ float nz=1.-.5*calm;col*=1.+r1*.42*nz;col+=vec3(r2*.10,-r2*.02,-r2*.11)*(.25+lum)*nz;
+ if(calm<.5&&r3>.93&&detail==0.)col=mix(col,col.brg*1.3+.03,.35);  // stray complementary fleck
  int s=gl_VertexID>>1;float u=float(s)/4.*2.-1.,w=float(gl_VertexID&1)*2.-1.;
  float e2;vec2 v2=dir(p+v*len*.5,e2),v1=dir(p-v*len*.5,e2);vec2 bend=(v2-v1)*.22*len;
  vec2 ctr=p+v*u*len*.5+bend*(u*u-.33)*.5;vec2 tan_=normalize(v*len*.5+bend*u);
@@ -59,8 +59,8 @@ void main(){vec4 n=textureLod(B,vec2(q.y*7.+sd*90.,q.x*1.8+sd*40.)/64.,0.);float
  a=clamp(a*1.15,0.,1.)*.95;
  o=vec4(col*(.84+.32*br),a);hh=vec4(br*.75+.25*edge,0,0,a);}`;
 
-const FINAL = HEAD + NOISE + `in vec2 uv;out vec4 o;uniform sampler2D C,D,G,I,J;uniform float time,glow,trans,flash,vig;
-vec4 ink(sampler2D s,vec2 u){float k=floor(time*9.);vec2 w=vec2(vn(u*vec2(26,46)+k*7.3),vn(u*vec2(26,46)+31.+k*3.7))-.5;return texture(s,u+w*vec2(.0052,.0029));}
+const FINAL = HEAD + NOISE + `in vec2 uv;out vec4 o;uniform sampler2D C,D,G,I,J;uniform float time,glow,trans,flash,vig,calm;
+vec4 ink(sampler2D s,vec2 u){float k=floor(time*mix(9.,4.,calm));vec2 w=vec2(vn(u*vec2(26,46)+k*7.3),vn(u*vec2(26,46)+31.+k*3.7))-.5;return texture(s,u+w*vec2(.0052,.0029));}
 void main(){vec2 t=vec2(uv.x,uv.y),px=1./vec2(${W}.,${H}.);vec2 g=vec2(uv.x,1.-uv.y);
  vec3 c=texture(C,t).rgb;float h0=texture(D,t).r;
  vec2 n=vec2(texture(D,t+vec2(px.x,0)).r-texture(D,t-vec2(px.x,0)).r,texture(D,t+vec2(0,px.y)).r-texture(D,t-vec2(0,px.y)).r);
@@ -82,7 +82,7 @@ const pT = prog(QUAD, TENSOR), pS = prog(STROKE_V, STROKE_F), pF = prog(QUAD, FI
 const tG = tex(GW, GH, gl.RGBA8, 1), tP = tex(GW, GH, gl.RGBA8, 1), tI = tex(W, H, gl.RGBA8), tJ = tex(W, H, gl.RGBA8), tT = tex(270, 480, gl.RGBA16F, 1), tC = tex(W, H, gl.RGBA8), tD = tex(W, H, gl.RGBA8);
 // bristle noise, looked up instead of computed for every pixel of every stroke
 const tB = tex(64, 64, gl.RGBA8); { const d = new Uint8Array(64 * 64 * 4); let q = 7; for (let i = 0; i < d.length; i++) { q = (Math.imul(q, 1103515245) + 12345) >>> 0; d[i] = q >>> 23; } gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 64, 64, gl.RGBA, gl.UNSIGNED_BYTE, d); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT); }
-const fT = fbo(tT), fC = fbo(tC, tD);
+const fT = fbo(tT), fC = fbo(tC, tD), fCol = fbo(tC), fG = fbo(tG), fP = fbo(tP);
 gl.bindVertexArray(gl.createVertexArray());
 const bind = (p, m) => Object.entries(m).forEach(([n, t], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(p.u(n), i); });
 const up = (t, c, mip) => { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, c); if (mip) gl.generateMipmap(gl.TEXTURE_2D); };
@@ -100,14 +100,16 @@ window.paint = (guide, ink, prevGuide, prevInk, time, opt) => {
   gl.bindFramebuffer(gl.FRAMEBUFFER, fT); gl.viewport(0, 0, 270, 480); gl.useProgram(pT.p); bind(pT, { G: tG }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   gl.bindTexture(gl.TEXTURE_2D, tT); gl.generateMipmap(gl.TEXTURE_2D);
   gl.bindFramebuffer(gl.FRAMEBUFFER, fC); gl.viewport(0, 0, W, H); gl.clearColor(0.03, 0.04, 0.1, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+  // underpainting: the flat guide itself, so no bare canvas shows between strokes
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, trans < 0.5 ? fP : fG); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, fCol); gl.blitFramebuffer(0, 0, GW, GH, 0, H, W, 0, gl.COLOR_BUFFER_BIT, gl.LINEAR); gl.bindFramebuffer(gl.FRAMEBUFFER, fC);
   gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
   gl.useProgram(pS.p); bind(pS, { G: tG, P: tP, T: tT, B: tB });
   const f = { dir: 0, turb: 0.5, scale: 0.002, drift: 60, swirls: [], ...opt.flow };
-  gl.uniform4f(pS.u('flow'), f.dir, f.turb, f.scale, f.drift); gl.uniform1f(pS.u('time'), time); gl.uniform1f(pS.u('trans'), trans);
+  gl.uniform4f(pS.u('flow'), f.dir, f.turb, f.scale, f.drift); gl.uniform1f(pS.u('time'), time); gl.uniform1f(pS.u('trans'), trans); gl.uniform1f(pS.u('calm'), opt.calm || 0);
   const sw = new Float32Array(24); f.swirls.slice(0, 6).forEach((s, i) => sw.set(s, i * 4)); gl.uniform4fv(pS.u('swirl[0]'), sw);
-  LAYERS.forEach(([c, r, l, w, d, rt], i) => { gl.uniform2f(pS.u('grid'), c, r); gl.uniform2f(pS.u('size'), l, w); gl.uniform1f(pS.u('detail'), d); gl.uniform1f(pS.u('rate'), rt); gl.uniform1f(pS.u('seed'), i * 31.7); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 10, c * r); });
+  LAYERS.forEach(([c, r, l, w, d, rt], i) => { gl.uniform2f(pS.u('grid'), c, r); gl.uniform2f(pS.u('size'), l, w); gl.uniform1f(pS.u('detail'), d); gl.uniform1f(pS.u('rate'), rt * (1 - 0.55 * (opt.calm || 0))); gl.uniform1f(pS.u('seed'), i * 31.7); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 10, c * r); });
   gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.useProgram(pF.p); bind(pF, { C: tC, D: tD, G: tG, I: tI, J: prevGuide ? tJ : tI });
-  for (const [k, v] of Object.entries({ time, glow: opt.glow ?? 0.7, trans, flash: opt.flash || 0, vig: opt.vig ?? 0.7 })) gl.uniform1f(pF.u(k), v);
+  for (const [k, v] of Object.entries({ time, glow: opt.glow ?? 0.7, trans, flash: opt.flash || 0, vig: opt.vig ?? 0.7, calm: opt.calm || 0 })) gl.uniform1f(pF.u(k), v);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   return cv;
 };

@@ -1,0 +1,32 @@
+// The Faceless Woman: the noppera-bo of Japan, after "Mujina" in Lafcadio Hearn's Kwaidan (1904).
+export default {
+  title: 'The Faceless Woman',
+  // calm: fewer strokes moving, softer colour noise, slow repaint between shots, phrase captions, no whoosh on cuts
+  style: { calm: 1, repaint: 1.0, captions: 'phrase', whoosh: 0, tempo: 0.95, tune: [74, 75, 79, 81, 82, 81, 79, 75], loudness: 0.75 },
+  lines: [
+    { say: 'There is an old road in Japan. At night, nobody walks here alone.', mood: 'still', pre: 0.9, gap: 0.9,
+      shots: [['road', null, {}, ['crickets']]], hot: ['nobody'] },
+    { say: 'But tonight, one man is late. So he takes the dark road home.', mood: 'still', gap: 0.9,
+      shots: [['walk', null, {}, ['crickets', 'softsteps']]], hot: ['dark'] },
+    { say: 'Then he hears something. Someone is crying.', mood: 'uneasy', gap: 2.3,
+      shots: [['stop', null, {}, ['sob']]], hot: ['crying.'] },
+    { say: 'A woman sits by the water. She is hiding her face.', mood: 'uneasy', gap: 1.8,
+      shots: [['woman', null, {}, ['sob']]], hot: ['hiding'] },
+    { say: 'He feels sorry for her. Please, he says. Do not cry. Let me help you.', mood: 'uneasy', gap: 1.0,
+      shots: [['reach']], hot: ['help'] },
+    { say: 'She stops crying.', mood: 'near', pre: 0.6, gap: 2.2, shots: [['stands']], hot: ['stops'] },
+    { say: 'Slowly... she turns around.', mood: 'silence', gap: 2.4, shots: [['turns', null, {}, ['heart']]], hot: [] },
+    { say: 'She has no eyes. No nose. No mouth.', mood: 'reveal', pre: 2.2, gap: 1.0,
+      shots: [['noface', null, { repaint: 0.25 }, ['scare']]], hot: ['no', 'No'] },
+    { say: 'He screams, and he runs. Behind him, everything is black.', mood: 'chase', gap: 0.7,
+      shots: [['flee', null, {}, ['softsteps', 'heart']]], hot: ['runs.'] },
+    { say: 'At last, he sees a light. It is only a man, selling noodles.', mood: 'still', gap: 0.8,
+      shots: [['stall']], hot: ['light.'] },
+    { say: 'Help me! I saw a woman! Her face... her face...', mood: 'uneasy', gap: 1.0,
+      shots: [['tell']], hot: ['face...'] },
+    { say: 'The noodle man does not turn around.', mood: 'near', gap: 2.4, shots: [['seller', null, {}, ['heart']]], hot: ['not'] },
+    { say: 'Her face? Did it look... like this?', mood: 'silence', fx: 'low', pre: 1.4, gap: 4.2,
+      shots: [['sellerturn'], ['sellerface', 'like this', { repaint: 0.25, after: 0.7 }, ['scare']]], hot: ['this?'] },
+    { say: 'And then, the light went out.', mood: 'silence', pre: 0.5, gap: 3.6, shots: [['dark', null, {}, ['blowout']]], hot: ['out.'] },
+  ],
+};

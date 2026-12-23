@@ -8,9 +8,10 @@ const LIB = path.dirname(new URL(import.meta.url).pathname);
 const bare = (w = '') => w.toLowerCase().replace(/[^a-z0-9']/g, '');
 const PRE = 0.12; // a shot starts just before its words
 
-export function voice(story, cache, { python, models, ref, tempo = 1.04 }) {
+export function voice(story, cache, { python, models, ref }) {
   fs.mkdirSync(cache, { recursive: true });
   const refKey = fs.existsSync(ref) ? crypto.createHash('sha1').update(fs.readFileSync(ref)).digest('hex') : 'new';
+  const tempo = story.style?.tempo ?? 1.04;
   const jobs = story.lines.map((l) => {
     const h = crypto.createHash('sha1').update(refKey + l.say + (l.take || '')).digest('hex').slice(0, 14);
     return { text: l.say, wav: `${cache}/${h}.wav`, proc: `${cache}/${h}-${tempo}.wav`, words: `${cache}/${h}-${tempo}.json`, tempo };
@@ -27,14 +28,17 @@ export function build(story, jobs) {
   let t = 0.15;
   story.lines.forEach((l, li) => {
     const m = JSON.parse(fs.readFileSync(jobs[li].words, 'utf8'));
+    const lead = l.pre ?? 0; // seconds of picture before the voice
+    const cut = li ? t - PRE : 0; t += lead;
     const toks = l.say.split(/\s+/);
-    wavs.push({ wav: jobs[li].proc, start: t });
-    moods.push({ mood: l.mood, start: li ? t - PRE : 0 });
+    wavs.push({ wav: jobs[li].proc, start: t, fx: l.fx });
+    moods.push({ mood: l.mood, start: cut });
     m.words.forEach((w, i) => words.push({ text: w.text, start: t + w.start, end: t + w.end, line: li, hot: (l.hot || []).includes(w.text) }));
     for (const [scene, at, params = {}, cues = []] of l.shots) {
       let i = 0;
       if (at) { const a = at.split(' '); i = toks.findIndex((_, k) => a.every((x, n) => bare(toks[k + n]) === bare(x))); if (i < 0) throw new Error(`"${at}" not in: ${l.say}`); }
-      const start = shots.length === 0 ? 0 : i ? t + m.words[i].start - PRE : t - PRE;
+      // params.after: seconds to wait after those words are finished (a reveal that answers the line)
+      const start = params.after != null ? t + m.words[i + at.split(' ').length - 1].end + params.after : shots.length === 0 ? 0 : i ? t + m.words[i].start - PRE : cut;
       shots.push({ scene, start, ...params });
       cues.forEach((name) => sfx.push({ name, t: start + 0.05 }));
     }
@@ -42,5 +46,5 @@ export function build(story, jobs) {
   });
   shots.forEach((s, i) => { s.end = shots[i + 1]?.start ?? t; });
   moods.forEach((s, i) => { s.end = moods[i + 1]?.start ?? t; });
-  return { title: story.title, duration: t, words, shots, moods, sfx, wavs };
+  return { title: story.title, style: story.style || {}, duration: t, words, shots, moods, sfx, wavs };
 }
