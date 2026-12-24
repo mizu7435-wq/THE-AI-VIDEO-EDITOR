@@ -28,7 +28,7 @@ export default {
     { say: 'Slowly... the horse turned its head.', act: 'cold', mood: 'silence', pre: 0.8, gap: 2.4, shots: [['turnhead', null, {}, ['bones', 'breath']]], hot: [] },
     { say: 'And it smiled.', act: 'cold', mood: 'reveal', pre: 2.4, gap: 1.4, shots: [['smile', null, { repaint: 0.2 }, ['scare', 'neigh']]], hot: ['smiled.'] },
     { say: 'Then it ran! Straight for the water! Dragging the boy behind it!', act: 'panic', mood: 'climax', gap: 0.6,
-      shots: [['run', null, { repaint: 0.5 }, ['gallop', 'neigh', 'cries']]], hot: ['water!'] },
+      shots: [['run', null, { repaint: 0.5 }, ['gallop', ['cries', 1.2], ['neigh', 3.4]]]], hot: ['water!'] },
     { say: 'He had a small knife in his pocket. He had one second. So he closed his eyes... and he cut off his own finger.', act: 'panic', mood: 'climax', gap: 1.6,
       shots: [['knife', null, {}, ['gallop', 'heart']], ['cut', 'and he cut', { repaint: 0.4 }, [['blade', 1.35]]]], hot: ['cut', 'finger.'] },
     { say: 'He fell into the mud. And he watched the black water close over the horse. Over all nine of them. And then... the screaming stopped.', act: 'cold', mood: 'near', gap: 2.6,
