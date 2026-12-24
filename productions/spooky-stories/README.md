@@ -4,9 +4,11 @@ A daily animated spooky story, vertical 1080×1920, drawn as a **living oil pain
 about 45,000 brush strokes that follow a flow field, drift, and keep repainting themselves. Cuts are not cuts,
 the canvas repaints into the next picture. Big captions, strong colour.
 
-**Direction since 2026-12-23 (viewer feedback on `flannan`: great art, but not scary, hard to follow, an overload):**
-myths only, one simple plot, real dread, and calm pictures. 10 to 14 shots of 5 to 8 s, 110 to 150 words, one
-subject per shot, slow camera, few sound effects, silence before the scare. `flannan` is too fast to copy.
+**Direction (viewer feedback up to 2026-12-24):** myths only, one simple plot, calm pictures, and VERY scary.
+Hook in the first sentence. 260 to 340 simple words (2 to 3 min), one subject per shot, slow camera, danger that
+grows in steps, silence before the scare. Always say what happened to everyone, then a last line that lingers.
+A deep narrator who acts, an eerie hummed song, and sound effects that belong to the place (animals, wood, water).
+Copy `episodes/kelpie`. `flannan` is too fast and `faceless` too short.
 
 ```bash
 node make.mjs flannan                      # out/flannan-1080.mp4 and out/flannan-720-phone.mp4
@@ -18,8 +20,8 @@ node make.mjs flannan --preview=10-20      # a few seconds
 ## Making a new story
 
 1. Check the myth in good sources and stay true to the tradition.
-2. `episodes/<name>/story.mjs`: 10 to 14 short, simple lines (60 to 90 s). Each line has a music `mood`, a few
-   `hot` words (yellow and bigger) and usually one shot: `[scene, 'words it starts on', params, [sound cues]]`.
+2. `episodes/<name>/story.mjs`: about 20 short, simple lines. Each line has a music `mood`, an `act` (how
+   he says it: close, soft, panic, cold), a few `hot` words (yellow) and one or two shots: `[scene, 'words it starts on', params, [sound cues]]`.
    Ordinary place, small wrong detail, threat coming closer, one clear reveal, chilling last line.
 3. `episodes/<name>/scenes.js`: `SCENES.<scene> = (k, s) => options`. `k` is the drawing kit, `s` has
    `t` (seconds into the shot), `p` (0..1), `T` (global time) and the params.
@@ -32,9 +34,11 @@ captions (y = 1400) stay clear.
 
 - `engine/painter.js` guide picture → brush strokes, impasto light, ink contours, glow (WebGL2, works without a GPU)
 - `engine/kit.js` sky, sea, rock, lighthouse, people, rain, spray
-- `lib/voice.py` Qwen3-TTS Base cloning `voice/narrator.wav`, so the narrator is always the same man
+- `lib/voice.py` Qwen3-TTS Base cloning the narrator. `style.voice: 'deep'` uses `voice/deep/`: one clip per `act`
+  (without it, the lighter `voice/narrator.wav` of the first two stories)
+- `lib/creatures.py` horse, wolf, owl, crow, bones, water and more, plus the hummed song (`style.song: 1`, melody `style.tune`)
 - `lib/align.py` word timing (wav2vec2). `lib/audio.py` score, sound effects and mix, all synthesised
-  (moods: hook calm pulse dread storm creep chase climax end; cues: the `FX` table)
+  (moods: hook calm pulse dread storm creep chase climax still uneasy near reveal silence end; cues: the `FX` table)
 
 ## Setup
 

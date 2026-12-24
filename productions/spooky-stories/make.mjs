@@ -30,7 +30,7 @@ async function main() {
   const PY = process.env.QWEN_TTS_PYTHON || 'python3', models = process.env.QWEN_MODELS || 'models';
   const story = (await import(pathToFileURL(path.resolve('episodes', ep, 'story.mjs')).href)).default;
   fs.mkdirSync('out', { recursive: true });
-  const tl = build(story, voice(story, path.join(HERE, 'cache/voice'), { python: PY, models, ref: path.join(HERE, 'voice/narrator.wav') }));
+  const tl = build(story, voice(story, path.join(HERE, 'cache/voice'), { python: PY, models, ref: path.join(HERE, 'voice', story.style?.voice || 'narrator.wav') }));
   const tlFile = `out/${ep}.timeline.json`; fs.writeFileSync(tlFile, JSON.stringify(tl, null, 1));
   console.log(`${tl.duration.toFixed(1)}s, ${tl.shots.length} shots`);
   if (args['no-render']) return;

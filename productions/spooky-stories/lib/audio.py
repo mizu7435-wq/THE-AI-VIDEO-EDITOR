@@ -129,6 +129,10 @@ FX = {
     "ignite": lambda: norm(join(3.0, (0.3, swell(1.2, 200, 3500, lambda u: np.minimum(1, u * 6) * (1 - u) ** 1.5, 16)), (0.35, bell(62, 2.6, 0.5)), (0.35, bell(69, 2.6, 0.4)), (0.35, kick(0.9, 90, 38, 0.7))), 0.75),
 }
 
+import creatures  # noqa: E402  (needs the helpers above)
+
+FX.update(creatures.build(sys.modules[__name__]))
+
 #         drone ostinato heart shimmer bells sea  chord brightness
 MOOD = {
     "hook":   (0.7, 0.9, 0.9, 0.5, 0.0, 0.50, 900),
@@ -228,14 +232,17 @@ def main():
     env = fftconvolve(np.abs(voice), np.ones(int(0.18 * SR)) / int(0.18 * SR), "same")
     duck = 1 - 0.5 * np.clip(env / 0.05, 0, 1)
     mus = norm(score(tl, n), 1.0)
-    mix = reverb(voice, 0.10, 1.2) + reverb(mus, 0.35) * duck[:, None] * 0.34 + reverb(fx, 0.35) * (0.55 + 0.45 * duck)[:, None] * 0.62
+    song = np.zeros(n)
+    if tl["style"].get("song"):
+        song = creatures.song(sys.modules[__name__], tl, n, tl["style"].get("tune", TUNE)) * tl["style"]["song"]
+    mix = reverb(voice, 0.10, 1.2) + reverb(mus, 0.35) * duck[:, None] * 0.34 + reverb(song, 0.9, 4.0) * (0.35 + 0.65 * duck)[:, None] * 0.17 + reverb(fx, 0.35) * (0.55 + 0.45 * duck)[:, None] * 0.62
     e = np.ones(n)
     r = int(1.0 * SR)
     e[-r:] = np.linspace(1, 0, r)
     mix = np.tanh(mix * e[:, None] * 1.9) * 0.89
     sf.write(sys.argv[2], mix.astype(np.float32), SR)
     rms = lambda x: 20 * np.log10(np.sqrt(np.mean(x ** 2)) + 1e-9)
-    print(f"[audio] {n / SR:.1f}s rms {rms(mix):.1f} dB, voice {rms(voice):.1f}, music under voice {rms(mus * duck * 0.34):.1f}, fx {rms(fx * .62):.1f}")
+    print(f"[audio] {n / SR:.1f}s rms {rms(mix):.1f} dB, voice {rms(voice):.1f}, music under voice {rms(mus * duck * 0.34):.1f}, song {rms(song * duck * .17):.1f}, fx {rms(fx * .62):.1f}")
 
 
 if __name__ == "__main__":

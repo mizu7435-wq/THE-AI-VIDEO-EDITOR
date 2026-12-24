@@ -10,11 +10,12 @@ const PRE = 0.12; // a shot starts just before its words
 
 export function voice(story, cache, { python, models, ref }) {
   fs.mkdirSync(cache, { recursive: true });
-  const refKey = fs.existsSync(ref) ? crypto.createHash('sha1').update(fs.readFileSync(ref)).digest('hex') : 'new';
+  const files = fs.statSync(ref).isDirectory() ? fs.readdirSync(ref).sort().map((f) => path.join(ref, f)) : [ref];
+  const refKey = crypto.createHash('sha1').update(Buffer.concat(files.map((f) => fs.readFileSync(f)))).digest('hex');
   const tempo = story.style?.tempo ?? 1.04;
   const jobs = story.lines.map((l) => {
-    const h = crypto.createHash('sha1').update(refKey + l.say + (l.take || '')).digest('hex').slice(0, 14);
-    return { text: l.say, wav: `${cache}/${h}.wav`, proc: `${cache}/${h}-${tempo}.wav`, words: `${cache}/${h}-${tempo}.json`, tempo };
+    const h = crypto.createHash('sha1').update(refKey + l.say + (l.take || '') + (l.act || '')).digest('hex').slice(0, 14);
+    return { text: l.say, act: l.act, seed: 7 + (l.take || 0), wav: `${cache}/${h}.wav`, proc: `${cache}/${h}-${tempo}.wav`, words: `${cache}/${h}-${tempo}.json`, tempo };
   });
   const job = `${cache}/job.json`;
   const run = (script, data) => { fs.writeFileSync(job, JSON.stringify(data)); execFileSync(python, [path.join(LIB, script), job], { stdio: 'inherit' }); };
@@ -40,7 +41,7 @@ export function build(story, jobs) {
       // params.after: seconds to wait after those words are finished (a reveal that answers the line)
       const start = params.after != null ? t + m.words[i + at.split(' ').length - 1].end + params.after : shots.length === 0 ? 0 : i ? t + m.words[i].start - PRE : cut;
       shots.push({ scene, start, ...params });
-      cues.forEach((name) => sfx.push({ name, t: start + 0.05 }));
+      for (const c of cues) { const [name, late = 0.05] = [c].flat(); sfx.push({ name, t: start + late }); } // 'owl' or ['owl', seconds into the shot]
     }
     t += m.duration + (l.gap ?? 0.28);
   });
