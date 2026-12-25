@@ -94,6 +94,11 @@ def build(A):
         f = smooth(u, [(0, 62), (.3, 88), (.7, 74), (1, 48)]) * (1 + .02 * np.sin(TAU * 3.3 * t))
         return norm(fade(throat(5.5, f, [(260, 130, 1), (620, 160, .5)], .02), 1.2, 1.8), 0.6)
 
+    def toll():   # a church bell pulled in panic
+        t = tt(4.5)
+        one = sum(a * np.sin(TAU * 196 * q * t) * np.exp(-t * k) for q, a, k in ((.5, .5, .7), (1, 1, 1), (1.19, .7, 1.3), (1.5, .4, 1.7), (2, .6, 1.8), (2.74, .35, 2.6), (4.1, .2, 4)))
+        return norm(join(7.5, *[(k * 1.05, one * (.8 + .2 * (k % 2))) for k in range(5)]), 0.5)
+
     def wind(d=9.0):
         t = tt(d)
         x = filt(noise(d, 26), 160, 700) * (.6 + .4 * np.sin(TAU * t / 4.3)) 
@@ -115,6 +120,13 @@ def build(A):
         "splash": lambda: norm(join(4.2, (0.5, swell(3.2, 180, 5200, lambda u: np.minimum(1, u * 14) * (1 - u) ** 2.4, 34)), (0.5, kick(1.4, 80, 28, .8))), 0.85),
         "lap": lambda: norm(join(7, *[(a, swell(1.6, 250, 2400, lambda u: np.sin(np.pi * u ** .6) ** 2, 36 + i)) for i, a in enumerate((0.2, 2.3, 4.6))]), 0.3),
         "fire": lambda: norm(fade(filt(noise(7, 39), hi=380) * .35, 1, 1.5) + cracks(7, fire_t, 100)[:int(7 * SR)] * .8, 0.3),
+        "knock": lambda: norm(join(2.0, *[(t, join(.3, (0, kick(.16, 230, 95, 1)), (0, filt(noise(.06, 110 + i), 350, 2200) * np.exp(-tt(.06) * 60)))) for i, t in enumerate((0, .42, .84))]), 0.9),
+        "trot": lambda: norm(join(8, *[(.2 + k * .34, hoof(.6 + .3 * (k % 2), k % 4)) for k in range(21)]) * fade(np.ones(8 * SR), .8, 2.5), 0.4),
+        "icecrack": lambda: norm(cracks(1.8, (0, .05, .09, .3, .36, .62, .66, .7), 120) + join(1.8, (0, sum(np.sin(TAU * f * tt(.9) * (1 - .25 * tt(.9))) * np.exp(-tt(.9) * 9) for f in (1900, 2650, 3300)) * .15), (.6, kick(.6, 110, 36, .9))), 0.85),
+        "toll": toll, "rip": lambda: norm(swell(.75, 900, 7500, lambda u: (.35 + .65 * (np.sin(u * 230) > 0)) * (.3 + u) * (u < .96), 130), 0.7),
+        "earth": lambda: norm(filt(noise(3.4, 131), 90, 1100) * (.4 + .6 * np.sin(TAU * 2.3 * tt(3.4)) ** 2) * np.sin(np.pi * tt(3.4) / 3.4) + cracks(3.4, np.sort(r.random(26)) * 3, 140)[:int(3.4 * SR)] * .25, 0.6),
+        "scratch": lambda: norm(join(3.6, *[(t, swell(.55, 1500, 6000, lambda u: np.sin(np.pi * u) * (.4 + .6 * (np.sin(u * 95 + k) > .2)), 150 + k)) for k, t in enumerate((.1, .95, 1.6, 2.7))]), 0.42),
+        "grind": lambda: norm(fade(filt(noise(3.2, 160), 60, 420) * (.5 + .5 * np.sign(np.sin(TAU * 13 * tt(3.2)))) , .4, .5) + join(3.2, (2.75, kick(.44, 90, 30, 3))), 0.75),
         "cries": cries, "criesaway": lambda: cries(6.5, True),
     }
 
