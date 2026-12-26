@@ -8,7 +8,7 @@ the canvas repaints into the next picture. Big captions, strong colour.
 Hook in the first sentence. 260 to 340 simple words (2 to 3 min), one subject per shot, slow camera, danger that
 grows in steps, silence before the scare. Always say what happened to everyone, then a last line that lingers.
 A deep narrator who acts, an eerie hummed song, and sound effects that belong to the place (animals, wood, water).
-Copy `episodes/kelpie`. `flannan` is too fast and `faceless` too short.
+Copy `episodes/tailypo`. `flannan` is too fast and `faceless` too short.
 
 ```bash
 node make.mjs flannan                      # out/flannan-1080.mp4 and out/flannan-720-phone.mp4
@@ -36,7 +36,8 @@ captions (y = 1400) stay clear.
 - `engine/kit.js` sky, sea, rock, lighthouse, people, rain, spray
 - `lib/voice.py` Qwen3-TTS Base cloning the narrator. `style.voice: 'deep'` uses `voice/deep/`: one clip per `act`
   (without it, the lighter `voice/narrator.wav` of the first two stories)
-- `lib/creatures.py` horse, wolf, owl, crow, bones, water and more, plus the hummed song (`style.song: 1`, melody `style.tune`)
+- `lib/creatures.py` horse, wolf, owl, crow, bones, water and more, plus the hummed song (`style.song: 1`, melody `style.tune`).
+  A line with `fx: 'thing'` is spoken by the monster (`lib/audio.py`)
 - `lib/align.py` word timing (wav2vec2). `lib/audio.py` score, sound effects and mix, all synthesised
   (moods: hook calm pulse dread storm creep chase climax still uneasy near reveal silence end; cues: the `FX` table)
 
@@ -49,3 +50,5 @@ python3 -m venv ~/v && ~/v/bin/pip install qwen-tts soundfile scipy librosa
 HF_HUB_DISABLE_XET=1 ~/v/bin/hf download Qwen/Qwen3-TTS-12Hz-1.7B-Base --local-dir ~/models/base
 export QWEN_TTS_PYTHON=~/v/bin/python QWEN_MODELS=~/models
 ```
+
+Voicing needs about 12 GB of memory: do not run `stills.mjs` at the same time. Finished lines are cached, so a stopped run continues.

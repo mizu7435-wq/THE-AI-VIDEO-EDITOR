@@ -105,11 +105,36 @@ def build(A):
         whistle = sum(filt(noise(d, 27 + i), c * .97, c * 1.03) * (0.5 + 0.5 * np.sin(TAU * t / p + i)) ** 2 for i, (c, p) in enumerate(((610, 5.3), (820, 7.1))))
         return norm(fade(norm(x, 1) + norm(whistle, .8), 1.5, 2.5), 0.34)
 
+    def bark():   # three hounds, running away
+        out, r = [], rnd("bark")
+        for k in range(13):
+            d, f0, u0 = 0.2, (330, 250, 410)[k % 3], k / 13
+            t = tt(d); f = f0 * smooth(t / d, [(0, .8), (.25, 1.25), (1, .7)])
+            out.append((0.1 + k * 0.27 + 0.09 * r.random(), fade(throat(d, f, [(700, 350, 1), (1500, 500, .7), (2600, 700, .3)], .5, k), .012, .1) * (1 - .75 * u0)))
+        return norm(join(4.4, *out), 0.55)
+
+    def whine():   # a dog in pain, far off, cut short
+        def y(d, f0, k):
+            t = tt(d); f = f0 * smooth(t / d, [(0, .8), (.2, 1.15), (1, .6)]) * (1 + .03 * np.sin(TAU * 9 * t))
+            return fade(throat(d, f, [(900, 400, 1), (1900, 500, .5)], .1, k), .03, .15)
+        return norm(filt(join(2.6, (0.1, y(.38, 900, 1)), (0.6, y(.34, 980, 2)), (1.15, y(.9, 860, 3))), 300, 2400), 0.4)
+
+    def screech(d=1.5):   # a wildcat scream
+        t = tt(d); u = t / d
+        f = 780 * smooth(u, [(0, .6), (.15, 1.2), (.5, 1), (1, .55)]) * (1 + .12 * np.sin(TAU * 31 * t)) * (1 + .03 * np.sin(TAU * 7 * t))
+        return norm(fade(np.tanh(norm(throat(d, f, [(1300, 500, 1), (2700, 800, .9), (4200, 900, .4)], .7, 9), 2.4)), .03, .5), 0.7)
+
+    def growl(d=3.0):   # low, wet, in the chest
+        t = tt(d); u = t / d
+        f = 58 * smooth(u, [(0, .8), (.4, 1.1), (1, .75)]) * (1 + .1 * np.sin(TAU * 5.1 * t))
+        x = throat(d, f, [(210, 130, 1), (520, 200, .8), (1150, 350, .35)], .25, 11) * (.55 + .45 * np.sin(TAU * 23 * t))
+        return norm(fade(np.tanh(norm(x, 2)), .5, .9), 0.6)
+
     drip = lambda f, k: join(0.5, (0, fade(np.sin(TAU * np.cumsum(f * (1 + .9 * (tt(.09) / .09) ** 2)) / SR), .003, .07)), (0.012, filt(noise(.03, k), 2500, 8000) * .25))
     r = rnd("drops")
     fire_t = np.sort(r.random(70)) * 7
     return {
-        "owl": owl, "wolf": wolf, "crow": crow, "neigh": neigh, "snort": snort, "breath": breath, "gallop": gallop, "bones": bones, "bubbles": bubbles, "moan": moan, "wind": wind,
+        "owl": owl, "wolf": wolf, "crow": crow, "neigh": neigh, "snort": snort, "breath": breath, "gallop": gallop, "bones": bones, "bubbles": bubbles, "moan": moan, "wind": wind, "bark": bark, "whine": whine, "screech": screech, "growl": growl,
         "neighfar": lambda: norm(filt(join(3.0, (0.9, neigh(1.9, 900, 6))), 300, 1500), 0.32),
         "hoofstep": lambda: norm(join(2.6, (0.3, hoof(1, 1)), (0.95, hoof(.8, 2)), (1.9, hoof(1, 3))), 0.6),
         "drips": lambda: norm(join(5.5, *[(a, drip(700 + 330 * (i * 5 % 4), i)) for i, a in enumerate((0.3, 1.05, 1.5, 2.6, 3.2, 4.4))]), 0.4),

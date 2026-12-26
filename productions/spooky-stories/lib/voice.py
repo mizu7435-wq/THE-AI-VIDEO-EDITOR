@@ -37,7 +37,8 @@ def main():
         b = todo[i:i + 5]
         torch.manual_seed(b[0].get("seed", 7))
         w, sr = m.generate_voice_clone(text=[x["text"] for x in b], language=["English"] * len(b),
-                                       voice_clone_prompt=[acts.get(x.get("act"), first) for x in b])
+                                       voice_clone_prompt=[acts.get(x.get("act"), first) for x in b],
+                                       max_new_tokens=260)  # 21 s: a line that never ends would eat all memory
         for x, a in zip(b, w):
             sf.write(x["wav"], np.asarray(a, dtype=np.float32), sr)
             print(f"[voice] {len(a) / sr:5.2f}s {x['text'][:60]}", file=sys.stderr, flush=True)

@@ -212,6 +212,9 @@ def main():
         if w.get("fx") == "low":   # same length, deeper and closer: something else is speaking
             path = path[:-4] + "-low.wav"
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", w["wav"], "-af", "asetrate=24000*0.84,aresample=24000,atempo=1.190476", path], check=True)
+        if w.get("fx") == "thing":   # an animal that learned to talk: deeper, rough, a second throat just behind it
+            path = path[:-4] + "-thing.wav"
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", w["wav"], "-filter_complex", "asplit[a][b];[a]asetrate=24000*0.78,aresample=24000,atempo=1.2821,tremolo=f=27:d=0.4[c];[b]asetrate=24000*1.16,aresample=24000,atempo=0.8621,adelay=28,highpass=f=900,volume=0.4[d];[c][d]amix=inputs=2:normalize=0", path], check=True)
         a, sr = sf.read(path)
         a = np.interp(np.arange(0, len(a) / sr, 1 / SR), np.arange(len(a)) / sr, a)
         a *= 0.11 / (np.sqrt(np.mean(a[np.abs(a) > 0.01] ** 2)) + 1e-6)   # every line equally loud
