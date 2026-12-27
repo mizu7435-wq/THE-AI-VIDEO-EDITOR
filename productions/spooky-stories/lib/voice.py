@@ -33,8 +33,8 @@ def main():
     else:
         first = m.create_voice_clone_prompt(ref_audio=ref, ref_text=NARRATOR)[0]
         acts = {}
-    for i in range(0, len(todo), 5):
-        b = todo[i:i + 5]
+    for i in range(0, len(todo), 3):
+        b = todo[i:i + 3]  # five at once can pass 16 GB
         torch.manual_seed(b[0].get("seed", 7))
         w, sr = m.generate_voice_clone(text=[x["text"] for x in b], language=["English"] * len(b),
                                        voice_clone_prompt=[acts.get(x.get("act"), first) for x in b],

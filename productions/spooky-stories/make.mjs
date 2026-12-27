@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// node make.mjs <episode> [--no-render] [--preview=10-20] [--workers=3]
+// node make.mjs <episode> [--no-render] [--preview=10-20] [--workers=4]
 // story.mjs + scenes.js -> narration (Qwen3-TTS) -> word timing -> painted frames -> score + SFX -> MP4s in out/
 import fs from 'node:fs';
 import path from 'node:path';
@@ -37,7 +37,7 @@ async function main() {
   execFileSync(PY, ['lib/audio.py', tlFile, `cache/${ep}-mix.wav`], { stdio: 'inherit' });
 
   const [from, to] = args.preview ? String(args.preview).split('-').map(Number) : [0, tl.duration];
-  const n = Math.ceil((to - from) * FPS), W = Number(args.workers || 3), t0 = Date.now(); let done = 0;
+  const n = Math.ceil((to - from) * FPS), W = Number(args.workers || 4), t0 = Date.now(); let done = 0;
   const parts = await Promise.all([...Array(W).keys()].map(async (w) => {
     const a = Math.floor(n * w / W), b = Math.floor(n * (w + 1) / W), file = `cache/${ep}-part${w}.mp4`, st = await openStage(ep, tl);
     const ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-framerate', FPS, '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '14', '-pix_fmt', 'yuv420p', file], { stdio: ['pipe', 'inherit', 'inherit'] });

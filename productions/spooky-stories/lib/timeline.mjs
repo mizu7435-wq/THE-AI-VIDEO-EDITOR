@@ -19,7 +19,7 @@ export function voice(story, cache, { python, models, ref }) {
   });
   const job = `${cache}/job.json`;
   const run = (script, data) => { fs.writeFileSync(job, JSON.stringify(data)); execFileSync(python, [path.join(LIB, script), job], { stdio: 'inherit' }); };
-  for (let n = 0; n < jobs.length; n += 10) if (jobs.slice(n, n + 10).some((j) => !fs.existsSync(j.wav))) run('voice.py', { models, ref, lines: jobs.slice(n, n + 10) }); // a fresh process every 10 lines, memory grows
+  for (let n = 0; n < jobs.length; n += 9) if (jobs.slice(n, n + 9).some((j) => !fs.existsSync(j.wav))) run('voice.py', { models, ref, lines: jobs.slice(n, n + 9) }); // a fresh process every 9 lines, memory grows
   if (jobs.some((j) => !fs.existsSync(j.words))) run('align.py', jobs);
   return jobs;
 }

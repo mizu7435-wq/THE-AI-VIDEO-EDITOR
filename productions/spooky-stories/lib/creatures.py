@@ -130,11 +130,21 @@ def build(A):
         x = throat(d, f, [(210, 130, 1), (520, 200, .8), (1150, 350, .35)], .25, 11) * (.55 + .45 * np.sin(TAU * 23 * t))
         return norm(fade(np.tanh(norm(x, 2)), .5, .9), 0.6)
 
+    def chatter():   # teeth of a bare skull
+        return norm(cracks(2.0, [0.1 + k * 0.075 + (0.25 if k > 8 else 0) for k in range(20)], 170) + join(2.0, *[(0.1 + k * 0.15, kick(.05, 420, 260, .25)) for k in range(10)]), 0.5)
+
+    def sniff():   # something smelling the air, close
+        return norm(join(3.0, *[(a, swell(d, 900, 4200, lambda u: np.sin(np.pi * u ** 1.6) * (.7 + .3 * np.sin(u * 60)), 180 + k)) for k, (a, d) in enumerate(((.1, .28), (.45, .28), (.8, .6), (1.9, .3), (2.25, .6)))]), 0.42)
+
+    def drums():   # a village drum, far away
+        r = rnd("drums"); pat = [(0, 95, 1), (.36, 150, .5), (.54, 150, .6), (.9, 95, .8), (1.08, 180, .45), (1.26, 150, .6)]
+        return norm(fade(filt(join(7.0, *[(b * 1.44 + a, kick(.3, f * 1.6, f, g * (.85 + .15 * r.random()))) for b in range(4) for a, f, g in pat]), hi=1200), .1, 2.5), 0.34)
+
     drip = lambda f, k: join(0.5, (0, fade(np.sin(TAU * np.cumsum(f * (1 + .9 * (tt(.09) / .09) ** 2)) / SR), .003, .07)), (0.012, filt(noise(.03, k), 2500, 8000) * .25))
     r = rnd("drops")
     fire_t = np.sort(r.random(70)) * 7
     return {
-        "owl": owl, "wolf": wolf, "crow": crow, "neigh": neigh, "snort": snort, "breath": breath, "gallop": gallop, "bones": bones, "bubbles": bubbles, "moan": moan, "wind": wind, "bark": bark, "whine": whine, "screech": screech, "growl": growl,
+        "owl": owl, "wolf": wolf, "crow": crow, "neigh": neigh, "snort": snort, "breath": breath, "gallop": gallop, "bones": bones, "bubbles": bubbles, "moan": moan, "wind": wind, "bark": bark, "whine": whine, "screech": screech, "growl": growl, "chatter": chatter, "sniff": sniff, "drums": drums,
         "neighfar": lambda: norm(filt(join(3.0, (0.9, neigh(1.9, 900, 6))), 300, 1500), 0.32),
         "hoofstep": lambda: norm(join(2.6, (0.3, hoof(1, 1)), (0.95, hoof(.8, 2)), (1.9, hoof(1, 3))), 0.6),
         "drips": lambda: norm(join(5.5, *[(a, drip(700 + 330 * (i * 5 % 4), i)) for i, a in enumerate((0.3, 1.05, 1.5, 2.6, 3.2, 4.4))]), 0.4),

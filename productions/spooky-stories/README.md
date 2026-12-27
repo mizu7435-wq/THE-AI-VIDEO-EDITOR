@@ -8,7 +8,7 @@ the canvas repaints into the next picture. Big captions, strong colour.
 Hook in the first sentence. 260 to 340 simple words (2 to 3 min), one subject per shot, slow camera, danger that
 grows in steps, silence before the scare. Always say what happened to everyone, then a last line that lingers.
 A deep narrator who acts, an eerie hummed song, and sound effects that belong to the place (animals, wood, water).
-Copy `episodes/tailypo`. `flannan` is too fast and `faceless` too short.
+Copy `episodes/skull`. `flannan` is too fast and `faceless` too short.
 
 ```bash
 node make.mjs flannan                      # out/flannan-1080.mp4 and out/flannan-720-phone.mp4
@@ -51,4 +51,4 @@ HF_HUB_DISABLE_XET=1 ~/v/bin/hf download Qwen/Qwen3-TTS-12Hz-1.7B-Base --local-d
 export QWEN_TTS_PYTHON=~/v/bin/python QWEN_MODELS=~/models
 ```
 
-Voicing needs about 12 GB of memory: do not run `stills.mjs` at the same time. Finished lines are cached, so a stopped run continues.
+Voicing needs about 11 GB of memory (batches of 3 lines; 5 can pass 16 GB): do not run `stills.mjs` at the same time. Finished lines are cached, so a stopped run continues.
