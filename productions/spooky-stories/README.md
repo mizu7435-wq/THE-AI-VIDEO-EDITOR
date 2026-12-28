@@ -14,6 +14,7 @@ Copy `episodes/breath`. `flannan` is too fast and `faceless` too short.
 node make.mjs flannan                      # out/flannan-1080.mp4 and out/flannan-720-phone.mp4
 node make.mjs flannan --no-render          # voice + timing only
 node stills.mjs flannan all                # one still per shot in out/stills
+bash small.sh flannan 222k                 # after a render: a copy under 7 MB (bitrate is explained in the file)
 node make.mjs flannan --preview=10-20      # a few seconds
 ```
 
