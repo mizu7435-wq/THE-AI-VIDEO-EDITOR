@@ -144,6 +144,8 @@ def build(A):
     r = rnd("drops")
     fire_t = np.sort(r.random(70)) * 7
     return {
+        # one long cold breath, very close, with a dry rattle in it
+        "exhale": lambda: norm(swell(3.0, 260, 2600, lambda u: np.minimum(1, u * 5) * (1 - u) ** 1.2, 171) * (0.8 + 0.2 * np.sin(TAU * 19 * tt(3.0))) + swell(3.0, 90, 420, lambda u: np.sin(np.pi * u) ** 1.5, 172) * 0.9, 0.5),
         "owl": owl, "wolf": wolf, "crow": crow, "neigh": neigh, "snort": snort, "breath": breath, "gallop": gallop, "bones": bones, "bubbles": bubbles, "moan": moan, "wind": wind, "bark": bark, "whine": whine, "screech": screech, "growl": growl, "chatter": chatter, "sniff": sniff, "drums": drums,
         "neighfar": lambda: norm(filt(join(3.0, (0.9, neigh(1.9, 900, 6))), 300, 1500), 0.32),
         "hoofstep": lambda: norm(join(2.6, (0.3, hoof(1, 1)), (0.95, hoof(.8, 2)), (1.9, hoof(1, 3))), 0.6),
