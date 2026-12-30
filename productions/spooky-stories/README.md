@@ -8,7 +8,7 @@ the canvas repaints into the next picture. Big captions, strong colour.
 Hook in the first sentence. 260 to 340 simple words (2 to 3 min), one subject per shot, slow camera, danger that
 grows in steps, silence before the scare. Always say what happened to everyone, then a last line that lingers.
 A deep narrator who acts, an eerie hummed song, and sound effects that belong to the place (animals, wood, water).
-Copy `episodes/marusia`. `flannan` is too fast and `faceless` too short.
+Copy `episodes/maenak`. `flannan` is too fast and `faceless` too short.
 
 ```bash
 node make.mjs flannan                      # out/flannan-1080.mp4 and out/flannan-720-phone.mp4
