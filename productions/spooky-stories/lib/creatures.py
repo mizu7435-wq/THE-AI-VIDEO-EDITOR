@@ -140,6 +140,10 @@ def build(A):
         r = rnd("drums"); pat = [(0, 95, 1), (.36, 150, .5), (.54, 150, .6), (.9, 95, .8), (1.08, 180, .45), (1.26, 150, .6)]
         return norm(fade(filt(join(7.0, *[(b * 1.44 + a, kick(.3, f * 1.6, f, g * (.85 + .15 * r.random()))) for b in range(4) for a, f, g in pat]), hi=1200), .1, 2.5), 0.34)
 
+    def tiks(g, top):   # two groups of three
+        c = lambda q: join(.16, (0, np.sin(TAU * (1750 + 60 * (q % 3)) * tt(.05)) * np.exp(-tt(.05) * 110)), (0, np.sin(TAU * 640 * tt(.08)) * np.exp(-tt(.08) * 60) * .6), (0, filt(noise(.02, 200 + q), 1500, 8000) * .7))
+        return norm(filt(join(2.2, *[(.05 + q * .24 + (.34 if q > 2 else 0), c(q)) for q in range(6)]), hi=top), g)
+
     drip = lambda f, k: join(0.5, (0, fade(np.sin(TAU * np.cumsum(f * (1 + .9 * (tt(.09) / .09) ** 2)) / SR), .003, .07)), (0.012, filt(noise(.03, k), 2500, 8000) * .25))
     r = rnd("drops")
     fire_t = np.sort(r.random(70)) * 7
@@ -160,6 +164,10 @@ def build(A):
         "knock": lambda: norm(join(2.0, *[(t, join(.3, (0, kick(.16, 230, 95, 1)), (0, filt(noise(.06, 110 + i), 350, 2200) * np.exp(-tt(.06) * 60)))) for i, t in enumerate((0, .42, .84))]), 0.9),
         "trot": lambda: norm(join(8, *[(.2 + k * .34, hoof(.6 + .3 * (k % 2), k % 4)) for k in range(21)]) * fade(np.ones(8 * SR), .8, 2.5), 0.4),
         "icecrack": lambda: norm(cracks(1.8, (0, .05, .09, .3, .36, .62, .66, .7), 120) + join(1.8, (0, sum(np.sin(TAU * f * tt(.9) * (1 - .25 * tt(.9))) * np.exp(-tt(.9) * 9) for f in (1900, 2650, 3300)) * .15), (.6, kick(.6, 110, 36, .9))), 0.85),
+        # the tik-tik: dry clicks in threes; the nearer it is, the fainter (tradition), so "soft" is also dry and close
+        "tikloud": lambda: tiks(0.75, 9000), "tikmid": lambda: tiks(0.34, 4200), "tiksoft": lambda: tiks(0.15, 2600),
+        "flap": lambda: norm(join(4.4, *[(.05 + q * .52, swell(.42, 60, 900, lambda u: np.sin(np.pi * u ** .6) ** 2, 190 + q) * (1 - .11 * q)) for q in range(8)], *[(.14 + q * .52, kick(.3, 85, 34, .6 * (1 - .11 * q))) for q in range(8)]), 0.7),
+        "sizzle": lambda: norm(fade(filt(noise(3.2, 210), 2600, 9500) * (.55 + .45 * np.abs(filt(noise(3.2, 211), hi=30)) / .05).clip(0, 1.6), .05, 1.8) + cracks(3.2, np.sort(r.random(40)) * 2.6, 220)[:int(3.2 * SR)] * .5, 0.45),
         "toll": toll, "rip": lambda: norm(swell(.75, 900, 7500, lambda u: (.35 + .65 * (np.sin(u * 230) > 0)) * (.3 + u) * (u < .96), 130), 0.7),
         "earth": lambda: norm(filt(noise(3.4, 131), 90, 1100) * (.4 + .6 * np.sin(TAU * 2.3 * tt(3.4)) ** 2) * np.sin(np.pi * tt(3.4) / 3.4) + cracks(3.4, np.sort(r.random(26)) * 3, 140)[:int(3.4 * SR)] * .25, 0.6),
         "scratch": lambda: norm(join(3.6, *[(t, swell(.55, 1500, 6000, lambda u: np.sin(np.pi * u) * (.4 + .6 * (np.sin(u * 95 + k) > .2)), 150 + k)) for k, t in enumerate((.1, .95, 1.6, 2.7))]), 0.42),
